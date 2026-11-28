@@ -1,0 +1,20 @@
+{
+  "name": "com.warehouse.wes/network-inventory-planning",
+  "version": "2.0.4",
+  "title": "Network Inventory Planning MCP",
+  "description": "SKU placement, inventory balancing and inter-warehouse transfer orchestration: advisory transfer proposals and an operator-approved transfer saga.",
+  "websiteUrl": "https://iqvo.github.io/network-inventory-planning/",
+  "repository": {
+    "url": "https://github.com/IQVO/network-inventory-planning",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "http://localhost:8010/api/mcp/network-inventory-planning",
+      "protocolVersions": [
+        "2025-11-25"
+      ]
+    }
+  ]
+}
