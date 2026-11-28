@@ -1,0 +1,63 @@
+{
+  "supportedInterfaces": [
+    {
+      "url": "http://network-inventory-planning-a2a.warehouse-systems.svc.cluster.local:8093/",
+      "protocolBinding": "JSONRPC",
+      "protocolVersion": "1.0"
+    }
+  ],
+  "capabilities": {
+    "pushNotifications": false,
+    "streaming": false
+  },
+  "defaultInputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "description": "Network Inventory Planning agent for the Warehouse Execution System, read-only: reports where one inter-warehouse transfer stands (state, quantities, sites, reservation, rejection reason and the full audit trail of state transitions) and finds the transfers that have stopped advancing (non-terminal state unchanged for longer than a threshold, stalest first). It makes the transfer saga legible; it never approves, cancels or retries a transfer, which stay operator actions on the REST API.",
+  "name": "network-inventory-planning",
+  "provider": {
+    "organization": "IQVO",
+    "url": "https://github.com/IQVO/network-inventory-planning"
+  },
+  "skills": [
+    {
+      "description": "Reads one inter-warehouse transfer by id: its current state (DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT, ARRIVED, RECEIVED, UNFULFILLABLE or CANCELLED), sku, quantity, picked quantity, origin and destination sites, reservation id once allocated, rejection reason once unfulfillable, and the audit trail of state transitions (timestamp and cause of each). Answered as a 404 problem for an unknown id.",
+      "examples": [
+        "{\"skill\":\"transfer_status\",\"arguments\":{\"transferId\":\"tr-1\"}}"
+      ],
+      "id": "transfer_status",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Status of one transfer",
+      "tags": [
+        "transfers",
+        "status",
+        "read"
+      ]
+    },
+    {
+      "description": "Finds transfers in a NON-terminal state (RECEIVED, UNFULFILLABLE and CANCELLED are finished and never reported) whose state has been unchanged for MORE than olderThanMinutes, stalest first, with the total number of matches before paging. Optionally narrow to one state, e.g. ALLOCATING for an allocation reply that never arrived, and cap the page with limit (1 to 200, default 50).",
+      "examples": [
+        "{\"skill\":\"find_stuck_transfers\",\"arguments\":{\"olderThanMinutes\":30}}",
+        "{\"skill\":\"find_stuck_transfers\",\"arguments\":{\"olderThanMinutes\":120,\"state\":\"ALLOCATING\",\"limit\":20}}"
+      ],
+      "id": "find_stuck_transfers",
+      "inputModes": [
+        "application/json"
+      ],
+      "name": "Find transfers that are not advancing",
+      "tags": [
+        "transfers",
+        "stuck",
+        "read"
+      ]
+    }
+  ],
+  "version": "dev"
+}
