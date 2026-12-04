@@ -1,0 +1,502 @@
+[
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Find transfers that are not advancing: those in a NON-terminal state (RECEIVED, UNFULFILLABLE and CANCELLED are finished and never reported) whose state has been unchanged for longer than older_than_minutes, stalest first. Optionally narrow to one state, e.g. ALLOCATING for an allocation reply that never arrived. Read-only.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "page size, 1 to 200; defaults to 50",
+          "type": "integer"
+        },
+        "older_than_minutes": {
+          "description": "a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive",
+          "type": "integer"
+        },
+        "state": {
+          "description": "only look at transfers in this NON-terminal state (DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT or ARRIVED), e.g. ALLOCATING; omit for every non-terminal state",
+          "type": "string"
+        }
+      },
+      "required": [
+        "older_than_minutes"
+      ],
+      "type": "object"
+    },
+    "name": "find_stuck_transfers",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "transfers": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "case_multiple": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "cases": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "destination_site_id": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "origin_site_id": {
+                "type": "string"
+              },
+              "picked_quantity": {
+                "type": "integer"
+              },
+              "policy_version": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "rejection_reason": {
+                "type": "string"
+              },
+              "remainder_eaches": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "requested_qty_eaches": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "reservation_id": {
+                "type": "string"
+              },
+              "rounded_qty_eaches": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "sku": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "sku",
+              "quantity",
+              "origin_site_id",
+              "destination_site_id",
+              "policy_version",
+              "expires_at",
+              "created_at",
+              "updated_at",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "transfers",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read one inter-warehouse transfer by id: its current state (DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT, ARRIVED, RECEIVED, UNFULFILLABLE or CANCELLED), sku, quantity, picked quantity, origin and destination sites, reservation id once allocated, rejection reason once unfulfillable, and the full audit trail of state transitions (timestamp and cause of each). Read-only; fails with transfer-not-found for an unknown id.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "transfer_id": {
+          "description": "the transfer's id, as returned by list_transfers or the approval response",
+          "type": "string"
+        }
+      },
+      "required": [
+        "transfer_id"
+      ],
+      "type": "object"
+    },
+    "name": "get_transfer",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "audit": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "cause": {
+                "type": "string"
+              },
+              "event": {
+                "type": "string"
+              },
+              "from": {
+                "type": "string"
+              },
+              "occurred_at": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "integer"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "seq",
+              "to",
+              "event",
+              "cause",
+              "occurred_at"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        },
+        "case_multiple": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "cases": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "destination_site_id": {
+          "type": "string"
+        },
+        "expires_at": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "origin_site_id": {
+          "type": "string"
+        },
+        "picked_quantity": {
+          "type": "integer"
+        },
+        "policy_version": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "rejection_reason": {
+          "type": "string"
+        },
+        "remainder_eaches": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "requested_qty_eaches": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "reservation_id": {
+          "type": "string"
+        },
+        "rounded_qty_eaches": {
+          "type": [
+            "null",
+            "integer"
+          ]
+        },
+        "sku": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "updated_at": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "state",
+        "sku",
+        "quantity",
+        "origin_site_id",
+        "destination_site_id",
+        "policy_version",
+        "expires_at",
+        "created_at",
+        "updated_at",
+        "version",
+        "audit"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Page through inter-warehouse transfers, newest first, optionally filtered by state and by a site (origin or destination). total is the number of matches before paging. Read-only.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "limit": {
+          "description": "page size, 1 to 200; defaults to 50",
+          "type": "integer"
+        },
+        "site": {
+          "description": "only transfers whose origin OR destination site is this site id, e.g. WH1",
+          "type": "string"
+        },
+        "state": {
+          "description": "only transfers currently in this state: DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT, ARRIVED, RECEIVED, UNFULFILLABLE or CANCELLED (case-insensitive)",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "list_transfers",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "total": {
+          "type": "integer"
+        },
+        "transfers": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "case_multiple": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "cases": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "created_at": {
+                "type": "string"
+              },
+              "destination_site_id": {
+                "type": "string"
+              },
+              "expires_at": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "origin_site_id": {
+                "type": "string"
+              },
+              "picked_quantity": {
+                "type": "integer"
+              },
+              "policy_version": {
+                "type": "string"
+              },
+              "quantity": {
+                "type": "integer"
+              },
+              "rejection_reason": {
+                "type": "string"
+              },
+              "remainder_eaches": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "requested_qty_eaches": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "reservation_id": {
+                "type": "string"
+              },
+              "rounded_qty_eaches": {
+                "type": [
+                  "null",
+                  "integer"
+                ]
+              },
+              "sku": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "state",
+              "sku",
+              "quantity",
+              "origin_site_id",
+              "destination_site_id",
+              "policy_version",
+              "expires_at",
+              "created_at",
+              "updated_at",
+              "version"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "transfers",
+        "total"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "Read the advisory network simulation from the local read models: per site, whether it may originate or receive transfers, its total demand, its capacity over the published plan window and the resulting headroom (negative means short). Advisory only: it reserves and moves nothing. Fail-closed per site: a site with a missing or stale fact is left out; fails with read-models-incomplete only when no site has complete, fresh facts. Read-only.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "simulate_transfer_options",
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "advisory": {
+          "type": "boolean"
+        },
+        "as_of": {
+          "type": "string"
+        },
+        "sites": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "capacity_headroom": {
+                "type": "integer"
+              },
+              "capacity_over_window": {
+                "type": "number"
+              },
+              "destination_enabled": {
+                "type": "boolean"
+              },
+              "origin_enabled": {
+                "type": "boolean"
+              },
+              "site": {
+                "type": "string"
+              },
+              "total_demand": {
+                "type": "integer"
+              },
+              "window_end": {
+                "type": "string"
+              },
+              "window_start": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "site",
+              "origin_enabled",
+              "destination_enabled",
+              "total_demand",
+              "capacity_over_window",
+              "capacity_headroom",
+              "window_start",
+              "window_end"
+            ],
+            "type": "object"
+          },
+          "type": [
+            "null",
+            "array"
+          ]
+        }
+      },
+      "required": [
+        "advisory",
+        "as_of",
+        "sites"
+      ],
+      "type": "object"
+    }
+  }
+]
