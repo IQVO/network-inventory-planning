@@ -93,7 +93,7 @@ func Card(cfg Config) *a2a.AgentCard {
 				ID:          skillTransferStatus,
 				Name:        "Status of one transfer",
 				Description: "Reads one inter-warehouse transfer by id: its current state (DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT, ARRIVED, RECEIVED, UNFULFILLABLE or CANCELLED), sku, quantity, picked quantity, origin and destination sites, reservation id once allocated, rejection reason once unfulfillable, and the audit trail of state transitions (timestamp and cause of each). Answered as a 404 problem for an unknown id.",
-				Tags:        []string{"transfers", "status", "read"},
+				Tags:        []string{"transfers", "status", "read", authorityL1},
 				InputModes:  []string{mediaTypeJSON},
 				Examples: []string{
 					`{"skill":"transfer_status","arguments":{"transferId":"tr-1"}}`,
@@ -103,7 +103,7 @@ func Card(cfg Config) *a2a.AgentCard {
 				ID:          skillFindStuckTransfers,
 				Name:        "Find transfers that are not advancing",
 				Description: "Finds transfers in a NON-terminal state (RECEIVED, UNFULFILLABLE and CANCELLED are finished and never reported) whose state has been unchanged for MORE than olderThanMinutes, stalest first, with the total number of matches before paging. Optionally narrow to one state, e.g. ALLOCATING for an allocation reply that never arrived, and cap the page with limit (1 to 200, default 50).",
-				Tags:        []string{"transfers", "stuck", "read"},
+				Tags:        []string{"transfers", "stuck", "read", authorityL1},
 				InputModes:  []string{mediaTypeJSON},
 				Examples: []string{
 					`{"skill":"find_stuck_transfers","arguments":{"olderThanMinutes":30}}`,
