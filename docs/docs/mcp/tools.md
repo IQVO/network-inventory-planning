@@ -74,3 +74,15 @@ which tool answers which question.
 warehouse-ops-agent's NIP MCP client
 (`internal/adapters/outbound/mcpclient/network_inventory_planning.go` in that
 repo) calls all four tools for its transfer watch.
+
+## The A2A agent and authority levels
+
+`cmd/a2a` (ADR 0020) exposes two of these reads as A2A skills. Each skill on
+the Agent Card declares its Agentic Standard AS-1 authority level as an
+`authority:L<n>` tag (ADR 0025; L1 read, L2 recommend, L3 write), pinned by
+`internal/adapters/inbound/a2a/authority_test.go`:
+
+| Skill | Derived from | Authority |
+| --- | --- | --- |
+| `transfer_status` | `get_transfer` | `authority:L1` |
+| `find_stuck_transfers` | `find_stuck_transfers` | `authority:L1` |
