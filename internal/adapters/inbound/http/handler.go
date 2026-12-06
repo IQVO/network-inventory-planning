@@ -62,6 +62,11 @@ type Handler struct {
 // on) is set by telemetry.Setup from the same string at the composition root.
 const DefaultServiceName = "network-inventory-planning"
 
+// healthzPath is the kubelet's liveness probe path. The routers below exclude
+// it from otelchi spans and the otelchimetric RED histogram: probes fire every
+// few seconds per pod and would otherwise dominate traces and dashboards.
+const healthzPath = "/healthz"
+
 // Routes creates the HTTP surface for this service: a chi router carrying
 // the fleet's Tier-1 HTTP RED middleware stack (ADR-0013), in the mandated
 // order -- request ID, otelchi tracing, otelchi's RED duration metric, the
@@ -74,12 +79,26 @@ func (h Handler) Routes() http.Handler {
 	metricCfg := otelchimetric.NewBaseConfig(DefaultServiceName)
 
 	r.Use(middleware.RequestID)
-	r.Use(otelchi.Middleware(DefaultServiceName, otelchi.WithChiRoutes(r)))
+	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
+	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
+	// traces free of health-check noise.
+	r.Use(otelchi.Middleware(DefaultServiceName, otelchi.WithChiRoutes(r),
+		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != healthzPath })))
 	// Emits http.server.request.duration (seconds) per OTel HTTP semantic
 	// conventions, labelled by http.route (the chi pattern, not the raw
 	// path) -- the fleet's Grafana per-context dashboards read this by
 	// route.
-	r.Use(otelchimetric.NewServerRequestDuration(metricCfg))
+	requestDuration := otelchimetric.NewServerRequestDuration(metricCfg)
+	r.Use(func(next http.Handler) http.Handler {
+		instrumented := requestDuration(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path == healthzPath {
+				next.ServeHTTP(w, req)
+				return
+			}
+			instrumented.ServeHTTP(w, req)
+		})
+	})
 	r.Use(RequestLogger(slog.Default()))
 	r.Use(middleware.Recoverer)
 

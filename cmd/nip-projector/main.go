@@ -221,8 +221,22 @@ func newAdminMux(notReady *atomic.Bool, logger *slog.Logger, serviceName string)
 	metricCfg := otelchimetric.NewBaseConfig(serviceName)
 
 	r.Use(middleware.RequestID)
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r)))
-	r.Use(otelchimetric.NewServerRequestDuration(metricCfg))
+	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
+	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
+	// traces free of health-check noise.
+	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r),
+		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
+	requestDuration := otelchimetric.NewServerRequestDuration(metricCfg)
+	r.Use(func(next http.Handler) http.Handler {
+		instrumented := requestDuration(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if req.URL.Path == "/healthz" {
+				next.ServeHTTP(w, req)
+				return
+			}
+			instrumented.ServeHTTP(w, req)
+		})
+	})
 	r.Use(inboundhttp.RequestLogger(logger))
 	r.Use(middleware.Recoverer)
 
