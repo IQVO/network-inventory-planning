@@ -26,13 +26,20 @@ inputs are `transfer_id` (`get_transfer`) and `older_than_minutes`
 `omitempty`, which the fitness test `TestMCPOptionalToolInputsCarryOmitempty`
 enforces), and every input schema sets `additionalProperties: false`. Each tool is annotated
 `readOnlyHint: true`, `idempotentHint: false`, and publishes an output schema.
+Each tool also declares its Agentic Standard AS-1 authority level in `_meta`
+under `com.warehouse/authority` (ADR 0025). All four are `L1` (read).
+`simulate_transfer_options` is a per-site projection of facts in site-id
+order, not a ranked proposal. The fitness test
+`TestEveryAgentToolDeclaresAuthority` enforces the levels, and
+`testdata/tool_registry.golden` pins them
+(`TestEval_ToolRegistryMatchesGolden`).
 
-| Tool | Read-only | Inputs | Output |
-| --- | --- | --- | --- |
-| `get_transfer` | yes | `transfer_id` (string, required) | the transfer view plus `audit[]` of `{seq, from, to, event, cause, occurred_at}` |
-| `list_transfers` | yes | `state` (one of the 12 states of `transfer.AllStates()`, `RELEASING` included, case-insensitive; anything else is refused as `invalid-query`), `site` (matches origin **or** destination), `limit` (1–200, default 50) | `{transfers[], total}`, newest first; `total` counts matches before paging |
-| `find_stuck_transfers` | yes | `older_than_minutes` (integer, required, positive), `state` (a non-terminal state of `transfer.AllStates()`, `RELEASING` included; without it the search covers `NonTerminalStates()`, the nine non-terminal states, `RELEASING` among them), `limit` (1–200, default 50) | `{transfers[], total}`, stalest first; `RECEIVED`, `UNFULFILLABLE` and `CANCELLED` are never reported |
-| `simulate_transfer_options` | yes | none | `{advisory, as_of, sites[]}` with per site `site`, `origin_enabled`, `destination_enabled`, `total_demand`, `capacity_over_window`, `capacity_headroom` (negative = short), `window_start`, `window_end` |
+| Tool | Read-only | Authority | Inputs | Output |
+| --- | --- | --- | --- | --- |
+| `get_transfer` | yes | L1 | `transfer_id` (string, required) | the transfer view plus `audit[]` of `{seq, from, to, event, cause, occurred_at}` |
+| `list_transfers` | yes | L1 | `state` (one of the 12 states of `transfer.AllStates()`, `RELEASING` included, case-insensitive; anything else is refused as `invalid-query`), `site` (matches origin **or** destination), `limit` (1–200, default 50) | `{transfers[], total}`, newest first; `total` counts matches before paging |
+| `find_stuck_transfers` | yes | L1 | `older_than_minutes` (integer, required, positive), `state` (a non-terminal state of `transfer.AllStates()`, `RELEASING` included; without it the search covers `NonTerminalStates()`, the nine non-terminal states, `RELEASING` among them), `limit` (1–200, default 50) | `{transfers[], total}`, stalest first; `RECEIVED`, `UNFULFILLABLE` and `CANCELLED` are never reported |
+| `simulate_transfer_options` | yes | L1 | none | `{advisory, as_of, sites[]}` with per site `site`, `origin_enabled`, `destination_enabled`, `total_demand`, `capacity_over_window`, `capacity_headroom` (negative = short), `window_start`, `window_end` |
 
 The transfer view has `id`, `state`, `sku`, `quantity`, `picked_quantity`
 (omitted until picked), `origin_site_id`, `destination_site_id`,

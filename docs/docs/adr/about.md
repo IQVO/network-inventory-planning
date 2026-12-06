@@ -37,7 +37,7 @@ the `Status:` line of each ADR body.
 | [0022](./0022-cancel-after-allocation-compensation.md) | Cancel-after-allocation compensation: `RELEASING` state, `TransferAllocationReleaseRequested` command, `TransferStockAllocationReleased` reply, `POST /v1/transfers/{id}/cancellation` — closes ADR-0003's stranded-reservation gap | Accepted |
 | [0023](./0023-cancelled-transfer-holds-no-reservation.md) | A transfer cancelled after allocation holds no reservation: the release settle clears the reservation id, allocations and expiry (amends 0022; matches migration 0009's CHECK) | Accepted |
 | [0024](./0024-every-problem-type-has-a-replay-class.md) | Every problem type has a replay class (FINAL, OUTCOME, RETRYABLE) declared on its catalogue entry; a RETRYABLE refusal is not stored — the key is released and a retry executes (fleet rule; refines 0021's stored-4xx behaviour) | Accepted |
-| [0025](./0025-agent-authority-levels.md) | Agent authority levels on every MCP tool and A2A skill (AS-1): both A2A skills (`transfer_status`, `find_stuck_transfers`) are tagged `authority:L1` | Accepted |
+| [0025](./0025-agent-authority-levels.md) | Agent authority levels on every MCP tool and A2A skill (AS-1): all four MCP tools (`com.warehouse/authority` `_meta`) and both A2A skills (`authority:L1` tag) are L1 | Accepted |
 
 ## Where each decision shows up in the code
 
@@ -64,4 +64,4 @@ the `Status:` line of each ADR body.
 | 0019 | `startRunners` (`cmd/network-inventory-planning/main.go`) |
 | 0020 | `internal/adapters/inbound/a2a`, `cmd/a2a`, `A2A_AGENT_URL`, chart `a2a` block (`templates/a2a-*.yaml`), `internal/architecture/a2a_fitness_test.go` |
 | 0024 | `problemCatalogue` / `writeProblem` (`internal/adapters/inbound/http/problems.go`), `replayClass` (`replay_class.go`), `contract.StoredResponse.Transient`, `internal/adapters/inbound/http/replay_class_catalogue_test.go`, `idempotency_replay_classes_integration_test.go` |
-| 0025 | `authorityL1` skill tags on the Agent Card (`internal/adapters/inbound/a2a/server.go`), `internal/adapters/inbound/a2a/authority_test.go` |
+| 0025 | `internal/adapters/inbound/mcp/authority.go` (`_meta` on every tool), `authority_fitness_test.go`, `registry_golden_test.go` + `testdata/tool_registry.golden`; `authorityL1` skill tags on the Agent Card (`internal/adapters/inbound/a2a/server.go`), `internal/adapters/inbound/a2a/authority_test.go` |
