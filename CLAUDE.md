@@ -5,6 +5,8 @@ harness-template: v4
 Warehouse-systems fleet bounded context Network Inventory Planning (wes tier). Owns the network inventory position read model, replenishment policy, transfer lanes, deterministic transfer proposals and the transfer saga. It recommends transfers; it never becomes the inventory ledger: Inventory Storage stays authoritative for stock and reservations, WES contexts for executable work.
 This project is a domain-driven design study, not associated with any company: never name a real company, brand or product in code, comments, ADRs, specs, tests or fixtures (README `## Disclaimer`).
 
+Agent authority: every MCP tool and A2A skill declares a level (`com.warehouse/authority` _meta / `authority:L<n>` skill tag; L1 read, L2 recommend, L3 write - ADR 0025).
+
 ## Commands
 `make check` (fmt, vet, build, lint, unit + handler + BDD; the pre-push gate), `make coverage` (scope + threshold live only in the Makefile), `make mutation` (gremlins per internal/domain/<pkg>; thresholds are measured, never guessed — currently 83/88 from a full run), `make arch-test`, `make integration` (testcontainers; build tag `integration`; needs Docker), `make vuln`, `make helm-lint`. Lint: `golangci-lint run --allow-parallel-runners ./...`.
 Guides: `python3 scripts/harness/repo_lint.py`, `python3 scripts/harness/guide_lint.py` must stay clean.

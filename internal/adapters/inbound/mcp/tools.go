@@ -239,6 +239,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"sku, quantity, picked quantity, origin and destination sites, reservation id once allocated, rejection reason once unfulfillable, " +
 			"and the full audit trail of state transitions (timestamp and cause of each). Read-only; fails with transfer-not-found for an unknown id.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.getTransfer)
 
 	addTool(server, &mcp.Tool{
@@ -246,6 +247,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 		Description: "Page through inter-warehouse transfers, newest first, optionally filtered by state and by a site (origin or destination). " +
 			"total is the number of matches before paging. Read-only.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.listTransfers)
 
 	addTool(server, &mcp.Tool{
@@ -253,6 +255,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 		Description: "Find transfers that are not advancing: those in a NON-terminal state (RECEIVED, UNFULFILLABLE and CANCELLED are finished and never reported) " +
 			"whose state has been unchanged for longer than older_than_minutes, stalest first. Optionally narrow to one state, e.g. ALLOCATING for an allocation reply that never arrived. Read-only.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.findStuckTransfers)
 
 	addTool(server, &mcp.Tool{
@@ -261,6 +264,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"its capacity over the published plan window and the resulting headroom (negative means short). Advisory only: it reserves and moves nothing. " +
 			"Fail-closed per site: a site with a missing or stale fact is left out; fails with read-models-incomplete only when no site has complete, fresh facts. Read-only.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.simulateTransferOptions)
 }
 
