@@ -320,7 +320,8 @@ DATABASE_URL=postgres://nip:***@localhost:5432/nip?sslmode=disable go run ./cmd/
 (JSON-RPC over HTTP, Agent Card at `/.well-known/agent-card.json`, endpoint at
 `/` and `/a2a`, default `:8093`). It is read-only and offers two goal-shaped
 skills, `transfer_status` and `find_stuck_transfers`
-([ADR-0020](docs/docs/adr/0020-a2a-inbound-adapter.md)). A2A carries delegation only;
+([ADR-0020](docs/docs/adr/0020-a2a-inbound-adapter.md)), both tagged
+`authority:L1` on the Agent Card ([ADR-0025](docs/docs/adr/0025-agent-authority-levels.md)). A2A carries delegation only;
 facts still leave as CloudEvents through the transactional outbox of the api binary.
 Enable with `a2a.enabled=true` (`A2A_AGENT_URL` defaults to the in-cluster
 Service DNS, override with `a2a.agentUrl`; `a2a.route.enabled` adds the Kong route).

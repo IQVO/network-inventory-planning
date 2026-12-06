@@ -30,6 +30,10 @@ const (
 	skillFindStuckTransfers = "find_stuck_transfers"
 )
 
+// authorityL1 is the AS-1 authority tag of a plain read skill (ADR 0025):
+// every skill on the card carries exactly one "authority:L<n>" tag.
+const authorityL1 = "authority:L1"
+
 // maxOlderThanMinutes bounds olderThanMinutes (ten years): beyond it the
 // minutes-to-Duration conversion would overflow into a negative threshold.
 const maxOlderThanMinutes = 10 * 365 * 24 * 60
