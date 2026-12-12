@@ -53,7 +53,7 @@ flowchart LR
 Every consumer dispatches on the full `type` string and ignores other types on
 the topic; anything that is not a valid CloudEvents 1.0 message is skipped.
 The group ids are configuration (see [Configuration](../operations/configuration.md));
-in the kind deployment warehouse-infra sets
+in the k3s deployment warehouse-infra sets
 `network-inventory-planning-site-capability`, `-site-sku-demand`,
 `-capacity-plan`, `-transfer-reply` and `-transfer-fact`.
 
