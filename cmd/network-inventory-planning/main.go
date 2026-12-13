@@ -45,6 +45,8 @@ const (
 	envHealthInterval  = "NIP_HEALTH_CHECK_INTERVAL"
 	envStuckThresholds = "NIP_STUCK_THRESHOLDS"
 	envRebalSchedule   = "NIP_REBALANCE_SCHEDULE"
+	// Withheld-dispatch release sweep (ADR 0026).
+	envDispatchSweep = "DISPATCH_RELEASE_SWEEP_INTERVAL"
 )
 
 const defaultMigrationsPath = "internal/adapters/outbound/postgres/migrations"
@@ -56,6 +58,10 @@ const defaultMaxStaleness = 10 * time.Minute
 // defaultHealthInterval is the saga-health check tick when
 // NIP_HEALTH_CHECK_INTERVAL is unset (ADR 0007). "0" disables the check.
 const defaultHealthInterval = 5 * time.Minute
+
+// defaultDispatchSweepInterval is the withheld-dispatch release sweep tick
+// when DISPATCH_RELEASE_SWEEP_INTERVAL is unset (ADR 0026). "0" disables it.
+const defaultDispatchSweepInterval = time.Minute
 
 func main() {
 	if err := run(); err != nil {

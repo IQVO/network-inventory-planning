@@ -73,8 +73,11 @@ type sagaWiring struct {
 	listPolicies *usecases.ListRebalancePolicies
 	putLane      *usecases.PutTransferLane
 	listLanes    *usecases.ListTransferLanes
-	runners      []func() error
-	closers      []func() error
+	// dispatchSweep is the running withheld-dispatch release sweep (ADR
+	// 0026); nil when it is disabled.
+	dispatchSweep *usecases.ReleaseWithheldDispatches
+	runners       []func() error
+	closers       []func() error
 }
 
 // wireSagas wires the Phase-1 simulation, the Phase-2 approval saga, the
@@ -175,6 +178,7 @@ func wireSagas(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, max
 	out.runs = &usecases.ListRebalanceRuns{Runs: rebalanceRuns}
 	catalogue := wireCatalogue(pool, &out)
 	wireHealthTicker(ctx, logger, pool, outboxPublisher, &out)
+	wireDispatchReleaseSweep(ctx, logger, dispatchSweepDeps{transfers: transfers, withheld: transfers, uow: uow, events: outboxPublisher, release: release}, &out)
 	wireRebalanceTicker(ctx, logger, snapshots, packLevels, rebalanceRuns, catalogue, outboxPublisher, maxStaleness, &out)
 	return out, nil
 }

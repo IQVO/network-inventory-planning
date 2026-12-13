@@ -143,6 +143,11 @@ config:
   # ERROR; re-arm it after fixing the cause with
   # `UPDATE outbox_events SET attempts = 0 WHERE id = ...`. "0" = unlimited.
   outboxMaxAttempts: "20"
+  # DISPATCH_RELEASE_SWEEP_INTERVAL (docs ADR 0026): how often the service
+  # releases the dispatch demand of PICKED transfers whose pick arrived
+  # while transferDispatchPathId / transferDispatchCptOffset were unset.
+  # Go duration; "0" turns the sweep off. Rendered at the binary's default.
+  dispatchReleaseSweepInterval: "1m"
 
 database:
   url: ""
