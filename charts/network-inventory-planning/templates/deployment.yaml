@@ -77,6 +77,8 @@ spec:
               value: {{ .Values.config.outboxRelayEnabled | quote }}
             - name: OUTBOX_MAX_ATTEMPTS
               value: {{ .Values.config.outboxMaxAttempts | quote }}
+            - name: DISPATCH_RELEASE_SWEEP_INTERVAL
+              value: {{ .Values.config.dispatchReleaseSweepInterval | quote }}
             - name: ENVIRONMENT
               value: {{ .Values.environment | quote }}
             - name: SERVICE_VERSION
