@@ -12,9 +12,10 @@ import (
 )
 
 var (
-	_ ports.TransferRepository  = (*TransferStore)(nil)
-	_ ports.TransferQuery       = (*TransferStore)(nil)
-	_ ports.StuckTransferReader = (*TransferStore)(nil)
+	_ ports.TransferRepository     = (*TransferStore)(nil)
+	_ ports.TransferQuery          = (*TransferStore)(nil)
+	_ ports.StuckTransferReader    = (*TransferStore)(nil)
+	_ ports.WithheldDispatchReader = (*TransferStore)(nil)
 )
 
 // TransferStore is the in-memory saga store. One type serves the write
@@ -58,6 +59,7 @@ func snapshotOf(t *transfer.InterWarehouseTransfer) transfer.Snapshot {
 		Allocations:         t.Allocations(),
 		AllocationExpiresAt: t.AllocationExpiresAt(),
 		PickedQuantity:      t.PickedQuantity(),
+		DispatchWithheld:    t.DispatchWithheld(),
 		StowAllocations:     t.StowAllocations(),
 		RejectionReason:     t.RejectionReason(),
 		Audit:               t.Audit(),
@@ -114,7 +116,7 @@ func (s *TransferStore) UpdateState(_ context.Context, t *transfer.InterWarehous
 		return transfer.ErrTransferNotFound
 	}
 	if stored.Version != t.Version() {
-		return fmt.Errorf("update transfer %s: optimistic concurrency conflict (loaded version %d, stored %d)", t.ID(), t.Version(), stored.Version)
+		return fmt.Errorf("update transfer %s: %w (loaded version %d, stored %d)", t.ID(), ports.ErrConcurrentUpdate, t.Version(), stored.Version)
 	}
 	snap := snapshotOf(t)
 	loaded := len(stored.Audit)
@@ -268,4 +270,22 @@ func sortSnapshots(snaps []transfer.Snapshot, order transfer.TransferOrder) {
 		}
 		return a.ID < b.ID
 	})
+}
+
+// ListDispatchWithheld implements ports.WithheldDispatchReader: PICKED
+// transfers whose dispatch demand is withheld, id order, at most limit.
+func (s *TransferStore) ListDispatchWithheld(_ context.Context, limit int) ([]transfer.TransferID, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ids := []transfer.TransferID{}
+	for id, snap := range s.rows {
+		if snap.State == transfer.StatePicked && snap.DispatchWithheld {
+			ids = append(ids, id)
+		}
+	}
+	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
+	if limit > 0 && len(ids) > limit {
+		ids = ids[:limit]
+	}
+	return ids, nil
 }

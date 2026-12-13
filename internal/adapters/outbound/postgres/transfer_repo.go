@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/ports"
 	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
 )
 
@@ -100,7 +101,7 @@ const transferColumns = `transfer_id, idempotency_key, origin_site_id, destinati
 		       policy_version, operator_reason, proposal_as_of, expires_at, state,
 		       reservation_id, allocations, allocation_expires_at, rejection_reason,
 		       picked_quantity, stow_allocations,
-		       created_at, updated_at, version, case_multiple, requested_qty_eaches`
+		       created_at, updated_at, version, case_multiple, requested_qty_eaches, dispatch_withheld`
 
 // rowScanner is the Scan half of pgx.Row / pgx.Rows.
 type rowScanner interface {
@@ -128,7 +129,7 @@ func scanTransfer(row rowScanner) (transfer.Snapshot, error) {
 		&snap.PolicyVersion, &snap.OperatorReason, &snap.ProposalAsOf, &snap.ExpiresAt, &state,
 		&reservation, &allocationsRaw, &allocationExpires, &rejection,
 		&pickedQty, &stowRaw,
-		&snap.CreatedAt, &snap.UpdatedAt, &snap.Version, &caseMultiple, &requestedQty,
+		&snap.CreatedAt, &snap.UpdatedAt, &snap.Version, &caseMultiple, &requestedQty, &snap.DispatchWithheld,
 	); err != nil {
 		return transfer.Snapshot{}, err
 	}
@@ -187,15 +188,15 @@ func (r *TransferRepo) UpdateState(ctx context.Context, t *transfer.InterWarehou
 		UPDATE inter_warehouse_transfer SET
 			state = $2, reservation_id = NULLIF($3::text, ''), allocations = $4, allocation_expires_at = $5,
 			rejection_reason = $6, updated_at = $7, version = version + 1,
-			picked_quantity = $9, stow_allocations = $10
+			picked_quantity = $9, stow_allocations = $10, dispatch_withheld = $11
 		WHERE transfer_id = $1 AND version = $8
 	`, string(t.ID()), string(t.State()), t.ReservationID(), allocations, t.AllocationExpiresAt(),
-		rejection, t.UpdatedAt(), t.Version(), pickedQty, stow)
+		rejection, t.UpdatedAt(), t.Version(), pickedQty, stow, t.DispatchWithheld())
 	if err != nil {
 		return fmt.Errorf("update transfer %s: %w", t.ID(), err)
 	}
 	if tag.RowsAffected() != 1 {
-		return fmt.Errorf("update transfer %s: optimistic concurrency conflict (loaded version %d)", t.ID(), t.Version())
+		return fmt.Errorf("update transfer %s: %w (loaded version %d)", t.ID(), ports.ErrConcurrentUpdate, t.Version())
 	}
 
 	audit := t.Audit()

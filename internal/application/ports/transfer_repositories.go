@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"errors"
 
 	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
 )
@@ -36,4 +37,17 @@ type TransferEventPublisher interface {
 // implementation; tests inject a deterministic one.
 type NewTransferIDs interface {
 	NewTransferID() transfer.TransferID
+}
+
+// ErrConcurrentUpdate marks an UpdateState refused because another writer
+// changed the transfer since it was loaded (optimistic concurrency). A
+// caller that can retry later (a sweep) treats it as a conflict, not a
+// failure.
+var ErrConcurrentUpdate = errors.New("optimistic concurrency conflict")
+
+// WithheldDispatchReader lists PICKED transfers whose dispatch demand was
+// withheld because the dispatch leg was not configured (ADR 0026), oldest
+// id first, at most limit.
+type WithheldDispatchReader interface {
+	ListDispatchWithheld(ctx context.Context, limit int) ([]transfer.TransferID, error)
 }
