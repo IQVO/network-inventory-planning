@@ -12,7 +12,7 @@ Postgres databases:
 
 - the **OLTP** database (`DATABASE_URL`), migrated by
   `cmd/network-inventory-planning` and `cmd/mcp` from
-  `internal/adapters/outbound/postgres/migrations` `0001` to `0009`;
+  `internal/adapters/outbound/postgres/migrations` `0001` to `0010`;
 - the **analytical** database (`ANALYTICS_DATABASE_URL`), migrated and written
   only by `cmd/nip-projector` from `analytics/migrations/0001`
   ([ADR 0009](../adr/0009-analytics-read-side.md)).
@@ -44,6 +44,7 @@ erDiagram
     timestamptz allocation_expires_at "nullable"
     text rejection_reason "nullable, closed vocabulary"
     integer picked_quantity "nullable, 0003"
+    boolean dispatch_withheld "0010, ADR 0026"
     jsonb stow_allocations "0003"
     integer case_multiple "nullable, 0007, both-or-none with requested_qty_eaches"
     integer requested_qty_eaches "nullable, 0007"
@@ -157,7 +158,7 @@ erDiagram
   }
 ```
 
-Source: `internal/adapters/outbound/postgres/migrations/0001_planning_read_models.up.sql`, `0002_transfer_saga_and_outbox.up.sql`, `0003_work_demand_release.up.sql`, `0004_rebalance_runs.up.sql`, `0005_rebalance_catalogue.up.sql`, `0006_pack_levels.up.sql` (the local copy of product-master pack levels, its ADR 0017), `0007_transfer_case_rounding.up.sql` (two columns on `inter_warehouse_transfer`), `0008_idempotency_keys.up.sql` and `0009_transfer_release_state.up.sql` (widens two CHECKs on `inter_warehouse_transfer`)
+Source: `internal/adapters/outbound/postgres/migrations/0001_planning_read_models.up.sql`, `0002_transfer_saga_and_outbox.up.sql`, `0003_work_demand_release.up.sql`, `0004_rebalance_runs.up.sql`, `0005_rebalance_catalogue.up.sql`, `0006_pack_levels.up.sql` (the local copy of product-master pack levels, its ADR 0017), `0007_transfer_case_rounding.up.sql` (two columns on `inter_warehouse_transfer`), `0008_idempotency_keys.up.sql`, `0009_transfer_release_state.up.sql` (widens two CHECKs on `inter_warehouse_transfer`) and `0010_dispatch_withheld.up.sql` (the `dispatch_withheld` column and its partial index, ADR 0026)
 
 Only `transfer_audit` has a foreign key. The read models mirror sibling facts
 and do not reference one another, `processed_events` is a guard keyed by

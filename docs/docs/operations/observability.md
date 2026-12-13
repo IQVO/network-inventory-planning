@@ -111,6 +111,9 @@ The API logs with Go's default `slog` logger (text to stderr). `mcp`,
 | `outbox relay: send failed, stopping this pass at the failed row` | WARN | `outbox_id`, `topic`, `attempts`, `error` | One failed send below the attempt cap; the next tick retries the row. |
 | `outbox relay: row reached the attempt cap and is excluded from future claims` | ERROR | `outbox_id`, `topic`, `event_type`, `key`, `attempts`, `max_attempts`, `error` | Logged once, for the failure that reaches `OUTBOX_MAX_ATTEMPTS`; the row is no longer claimed until re-armed ([ADR 0016](../adr/0016-outbox-relay-attempt-cap.md)). |
 | `invalid OUTBOX_MAX_ATTEMPTS; using the default` | WARN | `value`, `default`, `error` | A negative or unparsable cap; `20` is used. |
+| `dispatch release sweep running` / `disabled` / `idle: ...` | INFO / ERROR | `interval`, `limit`, `reason`, `error` | Withheld-dispatch sweep state at boot (ADR 0026); ERROR only for an invalid interval. |
+| `withheld dispatch demands released` | INFO | `released`, `conflicts`, `skipped` | One sweep pass released owed dispatch demands (logged only when a pass released something or met a conflict). |
+| `dispatch release sweep tick failed; retrying next interval` | ERROR | `error` | A pass failed on the database or the outbox; the next tick retries. |
 | `saga health check running` / `disabled` | INFO / WARN / ERROR | `interval`, `thresholds_env`, `error` | Ticker state at boot. |
 | `scheduled rebalance running` / `disabled` | INFO / WARN / ERROR | `interval`, `enable_with` | Ticker state at boot. |
 | `<consumer> handling failed; retrying the same message` | ERROR | `error`, `partition`, `offset`, `attempt`, `retry_in` | A transient failure blocking a partition. |
