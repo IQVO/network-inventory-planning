@@ -78,6 +78,25 @@ func TestUsecases_WithheldDispatchIsReleasedOnceConfigured(t *testing.T) {
 	if err != nil || res.Released != 1 {
 		t.Fatalf("sweep: res=%+v err=%v, want 1 released", res, err)
 	}
+	assertReleasedOnce(t, f, id)
+
+	res, err = sweep.Execute(ctx)
+	if err != nil || res.Released != 0 || dispatchDemandRows(t, f, id) != 1 {
+		t.Fatalf("second sweep: res=%+v err=%v", res, err)
+	}
+
+	// The audit/version invariant still holds: the next fact applies.
+	if err := (usecases.ApplyTransferDispatched{Transfers: f.transfers, Events: outbox, UoW: uow}).
+		Execute(ctx, usecases.FactInput{TransferID: id, OccurredAt: at.Add(2 * time.Hour)}); err != nil {
+		t.Fatalf("dispatched after the release: %v", err)
+	}
+}
+
+// assertReleasedOnce checks the state right after the releasing pass: one
+// dispatch row, the column cleared, the release audited.
+func assertReleasedOnce(t *testing.T, f *usecasesFixture, id transfer.TransferID) {
+	t.Helper()
+	ctx := context.Background()
 	if got := dispatchDemandRows(t, f, id); got != 1 {
 		t.Fatalf("dispatch demand rows after the sweep = %d, want 1", got)
 	}
@@ -91,16 +110,5 @@ func TestUsecases_WithheldDispatchIsReleasedOnceConfigured(t *testing.T) {
 	}
 	if last := loaded.Audit()[len(loaded.Audit())-1]; last.Event != transfer.EventDispatchDemandReleased {
 		t.Fatalf("last audit = %+v, want the release entry", last)
-	}
-
-	res, err = sweep.Execute(ctx)
-	if err != nil || res.Released != 0 || dispatchDemandRows(t, f, id) != 1 {
-		t.Fatalf("second sweep: res=%+v err=%v", res, err)
-	}
-
-	// The audit/version invariant still holds: the next fact applies.
-	if err := (usecases.ApplyTransferDispatched{Transfers: f.transfers, Events: outbox, UoW: uow}).
-		Execute(ctx, usecases.FactInput{TransferID: id, OccurredAt: at.Add(2 * time.Hour)}); err != nil {
-		t.Fatalf("dispatched after the release: %v", err)
 	}
 }
