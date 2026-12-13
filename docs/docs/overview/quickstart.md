@@ -125,7 +125,7 @@ a 503 `read-models-incomplete` with the refusal reason in `detail`.
 
 Approval needs the transactional outbox (so `KAFKA_BROKERS` must be set) and a
 pick-leg release configuration. The fleet has one Kafka broker, reachable from
-the host at `localhost:9092` through the kind cluster's external access:
+the host at `localhost:9092` through the k3s cluster's external access:
 
 ```bash
 export KAFKA_BROKERS=localhost:9092
