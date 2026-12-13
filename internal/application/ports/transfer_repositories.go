@@ -46,8 +46,8 @@ type NewTransferIDs interface {
 var ErrConcurrentUpdate = errors.New("optimistic concurrency conflict")
 
 // WithheldDispatchReader lists PICKED transfers whose dispatch demand was
-// withheld because the dispatch leg was not configured (ADR 0026), oldest
-// id first, at most limit.
+// withheld because the dispatch leg was not configured (ADR 0026), in
+// transfer id order (arbitrary but stable), at most limit.
 type WithheldDispatchReader interface {
 	ListDispatchWithheld(ctx context.Context, limit int) ([]transfer.TransferID, error)
 }
