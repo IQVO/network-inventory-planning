@@ -62,7 +62,7 @@ when the first answer was stored the loser replays it.
 | `idempotency-key-required` | 400 | FINAL | the header is a function of the request (written before the store: never captured, classified for completeness) |
 | `idempotency-key-invalid` | 400 | FINAL | same: malformed header, request-only |
 | `idempotency-key-reused` | 409 | FINAL | the same key with a different fingerprint is a reuse for as long as the first answer is stored |
-| `invalid-request` | 400 | FINAL | malformed JSON / unknown field / unreadable body: request-only |
+| `invalid-request` | 400 | FINAL | malformed JSON / unknown field / data after the JSON document / unreadable body: request-only |
 | `invalid-if-match` | 400 | FINAL | the If-Match header is unparseable: request-only (unkeyed PUTs anyway) |
 | `invalid-catalogue-entry` | 422 | FINAL | the entry fails validation of its own fields (unkeyed PUTs anyway) |
 | `invalid-planning-snapshot` | 422 | FINAL | the planner validates the caller-provided snapshot: request-only |

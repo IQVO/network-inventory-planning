@@ -37,7 +37,8 @@ const authorityL1 = "authority:L1"
 
 // maxOlderThanMinutes bounds olderThanMinutes (ten years): beyond it the
 // minutes-to-Duration conversion would overflow into a negative threshold.
-const maxOlderThanMinutes = 10 * 365 * 24 * 60
+// It is the same bound the MCP tool applies (usecases.MaxOlderThanMinutes).
+const maxOlderThanMinutes = usecases.MaxOlderThanMinutes
 
 // skillRequest is the wire contract of every skill call: the first meaningful
 // message part carries (as a Data part, or a Text part holding the same JSON)

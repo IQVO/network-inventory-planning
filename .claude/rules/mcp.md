@@ -39,7 +39,7 @@ errors are logged and reported as a generic `internal-error`.
 |---|---|---|---|
 | `get_transfer` | `GetTransfer` | `transfer_id` | the transfer + `audit[]` (`seq`, `from`, `to`, `event`, `cause`, `occurred_at`) |
 | `list_transfers` | `ListTransfers` | optional `state`, `site` (origin OR destination), `limit` (<= 200) | `transfers[]`, `total` |
-| `find_stuck_transfers` | `FindStuckTransfers` | `older_than_minutes` (> 0), optional non-terminal `state`, `limit` | `transfers[]` stalest first, `total` |
+| `find_stuck_transfers` | `FindStuckTransfers` | `older_than_minutes` (> 0, <= 5256000 = ten years), optional non-terminal `state`, `limit` | `transfers[]` stalest first, `total` |
 | `simulate_transfer_options` | `SimulateTransferOptions` | none | `advisory`, `as_of`, `sites[]`; fail-closed |
 
 There is NO write tool: approving a transfer stays REST/operator-only.

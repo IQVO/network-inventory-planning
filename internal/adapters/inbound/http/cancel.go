@@ -50,10 +50,7 @@ func (h Handler) cancelTransfer(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = r.Body.Close() }()
 	var request cancelRequest
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
-		writeProblem(w, r, ptInvalidRequest, "Invalid request", err.Error())
+	if !decodeStrict(w, r, &request) {
 		return
 	}
 

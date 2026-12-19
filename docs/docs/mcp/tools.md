@@ -38,7 +38,7 @@ order, not a ranked proposal. The fitness test
 | --- | --- | --- | --- | --- |
 | `get_transfer` | yes | L1 | `transfer_id` (string, required) | the transfer view plus `audit[]` of `{seq, from, to, event, cause, occurred_at}` |
 | `list_transfers` | yes | L1 | `state` (one of the 12 states of `transfer.AllStates()`, `RELEASING` included, case-insensitive; anything else is refused as `invalid-query`), `site` (matches origin **or** destination), `limit` (1–200, default 50) | `{transfers[], total}`, newest first; `total` counts matches before paging |
-| `find_stuck_transfers` | yes | L1 | `older_than_minutes` (integer, required, positive), `state` (a non-terminal state of `transfer.AllStates()`, `RELEASING` included; without it the search covers `NonTerminalStates()`, the nine non-terminal states, `RELEASING` among them), `limit` (1–200, default 50) | `{transfers[], total}`, stalest first; `RECEIVED`, `UNFULFILLABLE` and `CANCELLED` are never reported |
+| `find_stuck_transfers` | yes | L1 | `older_than_minutes` (integer, required, positive, at most 5256000 = ten years, the same bound as the A2A skill), `state` (a non-terminal state of `transfer.AllStates()`, `RELEASING` included; without it the search covers `NonTerminalStates()`, the nine non-terminal states, `RELEASING` among them), `limit` (1–200, default 50) | `{transfers[], total}`, stalest first; `RECEIVED`, `UNFULFILLABLE` and `CANCELLED` are never reported |
 | `simulate_transfer_options` | yes | L1 | none | `{advisory, as_of, sites[]}` with per site `site`, `origin_enabled`, `destination_enabled`, `total_demand`, `capacity_over_window`, `capacity_headroom` (negative = short), `window_start`, `window_end` |
 
 The transfer view has `id`, `state`, `sku`, `quantity`, `picked_quantity`
@@ -55,7 +55,7 @@ with the same slugs the REST API uses:
 
 | Slug | When |
 | --- | --- |
-| `invalid-query` | unknown state, terminal state for `find_stuck_transfers`, `limit` out of range, non-positive `older_than_minutes`, blank `transfer_id` |
+| `invalid-query` | unknown state, terminal state for `find_stuck_transfers`, `limit` out of range, non-positive or above-ten-years `older_than_minutes`, blank `transfer_id` |
 | `transfer-not-found` | `get_transfer` with an unknown id |
 | `read-side-unavailable` | the server runs without `DATABASE_URL` (transfer tools) |
 | `read-models-unavailable` | the server runs without `DATABASE_URL` (`simulate_transfer_options`) |
