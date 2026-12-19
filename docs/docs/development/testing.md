@@ -16,7 +16,7 @@ description: The test pyramid of network-inventory-planning as it exists in the 
 | BDD acceptance (godog/Gherkin, ADR 0011) | `features/*.feature`, steps in `features_test.go`, `features_saga_test.go`, `features_facts_test.go`, `features_reports_test.go`, `features_catalogue_test.go`, `steps_rules_test.go` | **17 feature files, 236 `Scenario`/`Scenario Outline` blocks, 460 executed scenarios, 3413 steps** | `make bdd` (also part of `make test`) | nothing (in-memory world) |
 | Integration (testcontainers) | files tagged `//go:build integration` | 16 files | `make integration` | Docker |
 | Architecture fitness | `internal/architecture` | 14 tests | `make arch-test` | nothing |
-| Mutation | gremlins over `internal/domain/transfer`, `internal/analytics/report`, `internal/domain` | — | `make mutation`, `make mutation-full` | `gremlins` v0.6.0 |
+| Mutation | gremlins once per `internal/domain/*/` package (`packlevel`, `planning`, `transfer`) and `internal/analytics/report`; `internal/domain` whole in `mutation-full` | `.gremlins.yaml` | `make mutation`, `make mutation-full` | `gremlins` v0.6.0 |
 | Console remote | `web/src/**/*.test.ts(x)` (vitest + Testing Library) | — | `npm test` in `web/` | Node 22 and a sibling `warehouse-ui-kit` checkout |
 
 The BDD numbers come from a local run of `go test -run TestFeatures -count=1 -v .`
@@ -105,11 +105,21 @@ specs in CI, and on the web side by `web/src/test/contract.test.ts`.
 
 ### Mutation testing
 
-`.gremlins.yaml` sets `workers: 1` and `timeout-coefficient: 30`. Its
-`threshold.efficacy` and `threshold.mutant-coverage` still hold the template
-placeholders `{{MEASURED_EFFICACY_MINUS_1}}` and
-`{{MEASURED_MUTANT_COVERAGE_MINUS_1}}`, so no numeric mutation threshold is
-configured today.
+`.gremlins.yaml` sets `workers: 1`, `timeout-coefficient: 30` and the plain-number
+thresholds `efficacy: 83` and `mutant-coverage: 88` (gremlins fails when the measured
+value is at or below them; a quoted value would be read as 0). `make mutation` and the
+CI `mutation-fast` job run gremlins once per package of the Makefile's `MUTATION_PKGS`
+(every `./internal/domain/*/` package) and `MUTATION_ANALYTICS_PKG`
+(`./internal/analytics/report/`), each against those thresholds; `MUTATION.md` has the
+per-package numbers.
+
+The model-based rapid tests these runs measure (`TestTransferSagaModelProp`,
+`TestCatalogueEntriesModelProp`, `TestTransferServiceModelProp`) each run random command
+sequences against an independent model and check every return, error, event and
+invariant, with a `...Coverage` twin that fails when an action never ran; `PBT.md`
+(section "Model-based coverage") classifies every package, following the fleet rule
+`.claude/rules/fleet/property-and-fuzz-testing.md`. `make prop` runs every property test
+at 1000 checks per property (only the packages that import rapid).
 
 ### Chart tests
 
