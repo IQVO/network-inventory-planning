@@ -26,8 +26,9 @@ are now plain numbers with the same values, measured first (below).
 | `internal/domain/transfer` | A | 185 / 37 / 33 | 83.33 / **87.06** (below 88: exit 11) | 210 / 24 / 21 | 89.74 / 91.76 | passes |
 | `internal/analytics/report` | B + D | 34 / 0 / 0 | 100.00 / 100.00 | 34 / 0 / 0 | 100.00 / 100.00 | passes |
 
-"Before" is origin/develop; "after" is this branch. The `transfer` run takes about 15 minutes locally (the model
-tests run inside every mutant's test command, as the rule requires); the job timeout is 30 minutes.
+"Before" is origin/develop; "after" is this branch. The CI job reports the same numbers (PR #179: about 4.5 minutes for the
+whole loop; locally on a loaded laptop `transfer` alone took about 15). The model tests run inside every mutant's
+test command, as the rule requires; the job timeout is 30 minutes.
 
 ## Remaining survivors in `internal/domain/transfer`
 
