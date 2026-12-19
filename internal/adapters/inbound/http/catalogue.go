@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -166,12 +167,21 @@ func parseIfMatch(w http.ResponseWriter, r *http.Request) (*int64, bool) {
 	return &revision, true
 }
 
+// decodeStrict reads exactly one JSON document into into and answers 400
+// invalid-request otherwise: an unknown field, a malformed document and any
+// data after the first value ({...} garbage, {...}}) are refused, as the A2A
+// skill decoder refuses them. After the value the next token must be io.EOF
+// (dec.More() is false before a closing bracket and would let {...}} through).
 func decodeStrict(w http.ResponseWriter, r *http.Request, into any) bool {
 	defer func() { _ = r.Body.Close() }()
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
 		writeProblem(w, r, ptInvalidRequest, "Invalid request", err.Error())
+		return false
+	}
+	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
+		writeProblem(w, r, ptInvalidRequest, "Invalid request", "unexpected data after the JSON document")
 		return false
 	}
 	return true

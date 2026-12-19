@@ -176,10 +176,7 @@ func (h Handler) simulate(w http.ResponseWriter, r *http.Request) {
 func (h Handler) generate(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = r.Body.Close() }()
 	var request generateRequest
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
-		writeProblem(w, r, ptInvalidRequest, "Invalid request", err.Error())
+	if !decodeStrict(w, r, &request) {
 		return
 	}
 	proposals, err := h.Generate.Execute(r.Context(), usecases.GenerateInput{

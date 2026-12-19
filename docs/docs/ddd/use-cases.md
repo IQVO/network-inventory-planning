@@ -41,7 +41,7 @@ Kafka through the relay.
 | --- | --- | --- | --- | --- |
 | `GetTransfer` | `GET /v1/transfers/{id}`; MCP `get_transfer` | id | id not blank; unknown id → `transfer-not-found` | none |
 | `ListTransfers` | `GET /v1/transfers`; MCP `list_transfers` | `state`, `originSiteId`, `destinationSiteId`, `limit`, `cursor` (REST) or `state`, `site`, `limit`, `offset` (MCP) | state in the 12-state vocabulary of `transfer.AllStates()` (case-insensitive; `RELEASING` included, matching `apis/openapi.yaml`; an unknown state is 400 `invalid-query`); REST: keyset paging, `limit` 1–500 (default 100), opaque `cursor` from `nextCursor`, an undeclared query parameter is 400; MCP: `0 ≤ limit ≤ 200` (0 → 50), `offset ≥ 0` | none |
-| `FindStuckTransfers` | MCP `find_stuck_transfers` | `older_than_minutes`, `state`, `limit` | threshold positive; state must be non-terminal; ordered stalest first | none |
+| `FindStuckTransfers` | MCP `find_stuck_transfers` | `older_than_minutes`, `state`, `limit` | threshold positive and at most ten years (`MaxOlderThanMinutes`); state must be non-terminal; ordered stalest first | none |
 | `ListRebalanceRuns` | `GET /v1/rebalance-runs` | `limit`, `cursor` | REST: `limit` 1–500, default 100 (out-of-range is 400 `invalid-limit`), keyset `cursor` (undecodable is 400 `invalid-cursor`) | none |
 | `ListRebalancePolicies` / `ListTransferLanes` | `GET /v1/rebalance-policies`, `GET /v1/transfer-lanes` | none | ordered by key | none |
 

@@ -109,10 +109,28 @@ func (u ListTransfers) Page(ctx context.Context, in ListTransfersPageInput) ([]*
 	return page.Items, nil
 }
 
+// MaxOlderThanMinutes bounds the stuck threshold at ten years, on every
+// surface (the A2A skill's olderThanMinutes and the MCP tool's
+// older_than_minutes): beyond ~292 years the minutes-to-Duration conversion
+// overflows into a negative or a silently smaller threshold.
+const MaxOlderThanMinutes = 10 * 365 * 24 * 60
+
+// StuckThresholdFromMinutes converts a caller's minutes into the stuck
+// threshold. A count above MaxOlderThanMinutes is refused with
+// ErrInvalidTransferQuery BEFORE it is multiplied by time.Minute (the product
+// would overflow a Duration); zero and negative counts pass through so
+// FindStuckTransfers refuses them with its own "must be positive" error.
+func StuckThresholdFromMinutes(minutes int) (time.Duration, error) {
+	if minutes > MaxOlderThanMinutes {
+		return 0, invalidQuery("older_than_minutes must not exceed %d (ten years), got %d", MaxOlderThanMinutes, minutes)
+	}
+	return time.Duration(minutes) * time.Minute, nil
+}
+
 // FindStuckInput selects the transfers that have not advanced.
 type FindStuckInput struct {
 	// OlderThan is how long a transfer's state must have been unchanged
-	// to count as stuck; it must be positive.
+	// to count as stuck; it must be positive and at most ten years.
 	OlderThan time.Duration
 	// State optionally narrows to one NON-terminal state.
 	State  string
@@ -138,6 +156,9 @@ func (u FindStuckTransfers) Execute(ctx context.Context, in FindStuckInput) (tra
 	}
 	if in.OlderThan <= 0 {
 		return transfer.TransferPage{}, invalidQuery("older_than must be positive, got %s", in.OlderThan)
+	}
+	if in.OlderThan > MaxOlderThanMinutes*time.Minute {
+		return transfer.TransferPage{}, invalidQuery("older_than must not exceed %d minutes (ten years), got %s", MaxOlderThanMinutes, in.OlderThan)
 	}
 	states := transfer.NonTerminalStates()
 	if state := strings.TrimSpace(in.State); state != "" {

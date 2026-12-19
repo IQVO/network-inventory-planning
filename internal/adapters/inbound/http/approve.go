@@ -57,10 +57,7 @@ func (h Handler) approve(w http.ResponseWriter, r *http.Request) {
 	idempotencyKey := r.Header.Get(idempotencyKeyHeader)
 	defer func() { _ = r.Body.Close() }()
 	var request approveRequest
-	decoder := json.NewDecoder(r.Body)
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&request); err != nil {
-		writeProblem(w, r, ptInvalidRequest, "Invalid request", err.Error())
+	if !decodeStrict(w, r, &request) {
 		return
 	}
 
