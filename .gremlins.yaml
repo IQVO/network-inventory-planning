@@ -27,5 +27,9 @@ unleash:
     # differs. See HARNESS.md's mutation-testing section for the
     # tagless-switch-under-reports pitfall before assuming a low number
     # means missing tests.
-    efficacy: "83"
-    mutant-coverage: "88"
+    #
+    # Plain numbers, never quoted: gremlins v0.6.0 reads a quoted value as 0,
+    # so "83"/"88" never gated anything. Unquoted (same values) after
+    # measuring every package of `make mutation` (MUTATION.md).
+    efficacy: 83
+    mutant-coverage: 88
