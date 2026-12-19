@@ -136,7 +136,7 @@ test that prints `SKIP` fails the job. Locally:
 | `make integration` | `go test -tags=integration ./... -race -count=1` |
 | `make bdd` | `go test ./... -run TestFeatures -v` |
 | `make arch-test` | `go test ./internal/architecture/... -v` |
-| `make mutation` | `gremlins unleash ./internal/domain/transfer` and `./internal/analytics/report` |
+| `make mutation` | `gremlins unleash` once per package: every `./internal/domain/*/` package, then `./internal/analytics/report/` (MUTATION.md) |
 | `make mutation-full` | `gremlins unleash ./internal/domain --workers 1 --timeout-coefficient 30` |
 | `make vuln` | `govulncheck ./...` |
 | `make check` | `fmt-check vet build lint test` |
@@ -157,7 +157,7 @@ test that prints `SKIP` fails the job. Locally:
 | `test` | push, PR | build, vet, then `make coverage` (race tests with the Makefile's coverage scope and 90% gate) |
 | `bdd` | push, PR | `go test ./... -run TestFeatures -v` |
 | `integration` | push, PR | `go test -tags=integration ./... -race -count=1` (a `postgres:16` service is provisioned, but the tests start their own containers) |
-| `mutation-fast` | push, PR | gremlins on `internal/domain/transfer` and `internal/analytics/report` |
+| `mutation-fast` | push, PR | `make mutation` (every `internal/domain` package and `internal/analytics/report`, one gremlins run each, under `ulimit -v 4000000`) |
 | `mutation` | schedule (Monday 06:00 UTC), dispatch | gremlins on `internal/domain`; opens or closes a `harness:red` issue |
 | `drift` | schedule, dispatch | deadcode, `go mod tidy -diff`, knip on `web/`, coverage-quality report |
 | `api-lint` | push, PR | Spectral on `apis/openapi.yaml` and `apis/asyncapi.yaml` |

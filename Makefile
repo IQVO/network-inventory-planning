@@ -21,15 +21,17 @@ COVERAGE_OUT       := coverage.out
 COVERAGE_PKGS      := ./internal/domain/...,./internal/application/...,./internal/analytics/...
 COVERAGE_THRESHOLD := 90
 
-# The fast mutation subset — kept in sync with the `mutation-fast` CI job.
-# Thresholds/workers/timeout live in .gremlins.yaml so both use identical
-# settings. Pick your richest, most behaviourally-dense aggregate here —
-# not necessarily the biggest package, the one with the most branching
-# domain logic (see HARNESS.md's mutation-testing section).
-MUTATION_FAST_PKG  := ./internal/domain/transfer
+# The PR mutation gate — kept in sync with the `mutation-fast` CI job, which
+# runs `make mutation`. Every package under internal/domain/ (the class-A
+# transfer saga included, PBT.md "Model-based coverage"; a new domain package
+# is gated automatically), one gremlins run per package so a weak package
+# cannot hide behind a strong one. Thresholds/workers/timeout live in
+# .gremlins.yaml; per-package numbers are in MUTATION.md.
+MUTATION_PKGS      := $(sort $(wildcard ./internal/domain/*/))
 # The pure analytics read-model region (ADR 0009): range rules, percentile,
-# rates. gremlins takes one path per run, so it is its own fast target.
-MUTATION_ANALYTICS_PKG := ./internal/analytics/report
+# rates. gremlins takes one path per run, so the loop runs it after the
+# domain packages.
+MUTATION_ANALYTICS_PKG := ./internal/analytics/report/
 # The exhaustive scheduled run — kept in sync with the `mutation` CI job.
 MUTATION_FULL_PKG  := ./internal/domain
 
@@ -52,7 +54,7 @@ help:
 	@echo "                 (needs a running Postgres; not in check)"
 	@echo "  bdd            go test ./... -run TestFeatures -v — godog/Gherkin acceptance"
 	@echo "  arch-test      go test ./internal/architecture/... -v — hexagonal fitness"
-	@echo "  mutation       gremlins on $(MUTATION_FAST_PKG) — the fast blocking subset"
+	@echo "  mutation       gremlins per package on internal/domain/* + analytics/report — the PR gate"
 	@echo "  mutation-full  gremlins on $(MUTATION_FULL_PKG) — the exhaustive scheduled run"
 	@echo "  vuln           govulncheck ./... — supply-chain / stdlib CVE sensor"
 	@echo "  prop           property tests (rapid) at 1000 checks per property"
@@ -132,8 +134,7 @@ mutation:
 		echo "  go install github.com/go-gremlins/gremlins/cmd/gremlins@$(GREMLINS_VERSION)"; \
 		exit 1; \
 	fi
-	$(GREMLINS) unleash $(MUTATION_FAST_PKG)
-	$(GREMLINS) unleash $(MUTATION_ANALYTICS_PKG)
+	@set -e; for p in $(MUTATION_PKGS) $(MUTATION_ANALYTICS_PKG); do echo "== gremlins unleash $$p"; $(GREMLINS) unleash "$$p" || exit 1; done
 
 mutation-full:
 	@if ! command -v $(GREMLINS) >/dev/null 2>&1; then \
