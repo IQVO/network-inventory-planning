@@ -159,7 +159,7 @@ func (d Deps) listTransfers(ctx context.Context, in listTransfersInput) (transfe
 // --- find_stuck_transfers -----------------------------------------------------
 
 type findStuckInput struct {
-	OlderThanMinutes int    `json:"older_than_minutes" jsonschema:"a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive"`
+	OlderThanMinutes int    `json:"older_than_minutes" jsonschema:"a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive and at most 5256000 (ten years)"`
 	State            string `json:"state,omitempty" jsonschema:"only look at transfers in this NON-terminal state (DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT or ARRIVED), e.g. ALLOCATING; omit for every non-terminal state"`
 	Limit            int    `json:"limit,omitempty" jsonschema:"page size, 1 to 200; defaults to 50"`
 }
@@ -168,8 +168,12 @@ func (d Deps) findStuckTransfers(ctx context.Context, in findStuckInput) (transf
 	if d.FindStuckTransfers == nil {
 		return transferPageOutput{}, errReadSideUnavailable()
 	}
+	olderThan, err := usecases.StuckThresholdFromMinutes(in.OlderThanMinutes)
+	if err != nil {
+		return transferPageOutput{}, mapError(err)
+	}
 	page, err := d.FindStuckTransfers.Execute(ctx, usecases.FindStuckInput{
-		OlderThan: time.Duration(in.OlderThanMinutes) * time.Minute,
+		OlderThan: olderThan,
 		State:     in.State,
 		Limit:     in.Limit,
 	})

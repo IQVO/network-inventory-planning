@@ -16,7 +16,7 @@
           "type": "integer"
         },
         "older_than_minutes": {
-          "description": "a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive",
+          "description": "a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive and at most 5256000 (ten years)",
           "type": "integer"
         },
         "state": {

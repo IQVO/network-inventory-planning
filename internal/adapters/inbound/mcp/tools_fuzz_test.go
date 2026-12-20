@@ -14,7 +14,8 @@ import (
 	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
 )
 
-// fzMaxStuckMinutes is the bound the A2A find_stuck_transfers skill puts on older_than_minutes (ten years).
+// fzMaxStuckMinutes is the bound both the A2A find_stuck_transfers skill and this tool put on
+// older_than_minutes (ten years).
 const fzMaxStuckMinutes = 10 * 365 * 24 * 60
 
 // fzTools are the registered tool names; the fuzzer picks one by index.
@@ -111,7 +112,7 @@ func FuzzListTransfersArguments(f *testing.F) {
 	})
 }
 
-// FuzzFindStuckArguments: the call fails exactly when the threshold is not positive, the state is
+// FuzzFindStuckArguments: the call fails exactly when the threshold is not positive or above ten years, the state is
 // unknown or terminal, or the limit is outside 0..200; every transfer a successful call returns is
 // non-terminal, matches the state filter and has not moved for longer than the threshold.
 func FuzzFindStuckArguments(f *testing.F) {
@@ -123,16 +124,14 @@ func FuzzFindStuckArguments(f *testing.F) {
 	f.Add(10, "BOGUS", 0)
 	f.Add(10, "", 201)
 	f.Add(fzMaxStuckMinutes, "", 0)
+	f.Add(fzMaxStuckMinutes+1, "", 0)
+	f.Add(2_000_000_000_000_000, "", 0) // wrapped to a ~20 year threshold before the bound
+	f.Add(9_000_000_000_000_000, "", 0) // wrapped to a negative threshold before the bound
 	f.Fuzz(func(t *testing.T, minutes int, state string, limit int) {
-		if minutes > fzMaxStuckMinutes {
-			// Observation (PBT.md): the tool multiplies minutes by time.Minute without a bound, so a value
-			// above ~292 years (153,722,867 minutes) overflows time.Duration. The A2A skill bounds it at this same ten years.
-			t.Skip()
-		}
 		h := newHarness(t)
 		res := h.call(t, "find_stuck_transfers", map[string]any{"older_than_minutes": minutes, "state": state, "limit": limit})
 		want, validState := fzNormalState(state)
-		wantErr := minutes <= 0 || !validState || (want != "" && want.IsTerminal()) || limit < 0 || limit > transfer.MaxListLimit
+		wantErr := minutes <= 0 || minutes > fzMaxStuckMinutes || !validState || (want != "" && want.IsTerminal()) || limit < 0 || limit > transfer.MaxListLimit
 		if res.IsError != wantErr {
 			t.Fatalf("find_stuck_transfers(%d,%q,%d): IsError = %v, want %v (%s)", minutes, state, limit, res.IsError, wantErr, text(res))
 		}

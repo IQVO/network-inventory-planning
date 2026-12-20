@@ -260,3 +260,38 @@ func TestFindStuckRequiresAClock(t *testing.T) {
 		t.Fatalf("err = %v, want a wiring error that is not a client error", err)
 	}
 }
+
+// The stuck threshold is bounded at ten years on every surface: a count above it
+// is refused BEFORE it is multiplied by time.Minute (above ~292 years the product
+// wraps to a negative or a smaller positive Duration), and exactly ten years passes.
+func TestStuckThresholdFromMinutesIsBoundedAtTenYears(t *testing.T) {
+	if MaxOlderThanMinutes != 10*365*24*60 {
+		t.Fatalf("MaxOlderThanMinutes = %d, want ten years in minutes", MaxOlderThanMinutes)
+	}
+	for _, minutes := range []int{MaxOlderThanMinutes + 1, 153_722_868, 2_000_000_000_000_000, 9_000_000_000_000_000} {
+		if d, err := StuckThresholdFromMinutes(minutes); !errors.Is(err, ErrInvalidTransferQuery) || d != 0 {
+			t.Errorf("%d minutes: got %v, %v; want ErrInvalidTransferQuery", minutes, d, err)
+		}
+	}
+	for minutes, want := range map[int]time.Duration{
+		MaxOlderThanMinutes: MaxOlderThanMinutes * time.Minute,
+		1:                   time.Minute,
+		0:                   0, // refused later by FindStuckTransfers as "must be positive"
+		-5:                  -5 * time.Minute,
+	} {
+		if d, err := StuckThresholdFromMinutes(minutes); err != nil || d != want {
+			t.Errorf("%d minutes: got %v, %v; want %v", minutes, d, err, want)
+		}
+	}
+}
+
+func TestFindStuckRefusesAThresholdAboveTenYears(t *testing.T) {
+	q := &fakeTransferQuery{}
+	_, err := stuckUseCase(q).Execute(context.Background(), FindStuckInput{OlderThan: MaxOlderThanMinutes*time.Minute + time.Nanosecond})
+	if !errors.Is(err, ErrInvalidTransferQuery) || q.listCalls != 0 {
+		t.Fatalf("err = %v, list calls = %d; want ErrInvalidTransferQuery and no query", err, q.listCalls)
+	}
+	if _, err := stuckUseCase(q).Execute(context.Background(), FindStuckInput{OlderThan: MaxOlderThanMinutes * time.Minute}); err != nil {
+		t.Fatalf("exactly ten years: %v", err)
+	}
+}

@@ -52,8 +52,8 @@ paths:
         Deterministic, explainable proposal generation over a caller-provided
         coherent planning snapshot. Idempotency-Key is required (400
         idempotency-key-required / idempotency-key-invalid when missing or
-        malformed). The body is decoded strictly: an unknown field or
-        malformed JSON is 400 invalid-request; a snapshot the planner refuses
+        malformed). The body is decoded strictly: an unknown field,
+        malformed JSON or data after the JSON document is 400 invalid-request; a snapshot the planner refuses
         is 422 invalid-planning-snapshot. 503 problem+json when the
         idempotency store is not configured (idempotency-unavailable) or the
         pack levels cannot be read (pack-levels-unavailable). A 2xx and a
@@ -152,7 +152,8 @@ paths:
         types: saga-unavailable (no saga persistence), config-incomplete
         (TRANSFER_PICK_PATH_ID / TRANSFER_PICK_CPT_OFFSET unset),
         pack-levels-unavailable and approval-unavailable. A body with an
-        unknown field or malformed JSON is 400 invalid-request. Answers are
+        unknown field, malformed JSON or data after the JSON document is 400
+        invalid-request. Answers are
         stored and replayed by their problem type's replay class (ADR 0024):
         FINAL and OUTCOME refusals replay, RETRYABLE ones release the key,
         and a 5xx is never stored.
@@ -203,7 +204,8 @@ paths:
         UNFULFILLABLE refuse with 409 cancel-refused — the stock is
         physically in motion or the saga already closed. An unknown
         transfer is 404; a missing reason is 422 invalid-cancel. A body
-        with an unknown field or malformed JSON is 400 invalid-request.
+        with an unknown field, malformed JSON or data after the JSON document is
+        400 invalid-request.
         Idempotent per the required Idempotency-Key header like every
         keyed write: same key and same request replays the stored answer
         (Idempotency-Replayed: true) when that answer is final for the
@@ -330,7 +332,8 @@ paths:
         without If-Match the PUT applies to the current revision. Two
         writers racing on the same revision: one wins, the other gets 409.
         400 for a malformed If-Match (invalid-if-match) or a body with an
-        unknown field or malformed JSON (invalid-request). 422
+        unknown field, malformed JSON or data after the JSON document
+        (invalid-request). 422
         invalid-catalogue-entry for an entry refused on its face (blank
         Version, Site or SKU, negative quantity or UnitPriority, TargetStock
         below SafetyStock). 409 concurrent-modification when two writers
