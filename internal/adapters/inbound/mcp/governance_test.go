@@ -1,8 +1,13 @@
 package mcp_test
 
 import (
+	"encoding/json"
 	"errors"
+	"flag"
+	"os"
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 	"testing"
 
@@ -11,6 +16,11 @@ import (
 	inboundmcp "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/mcp"
 	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
 )
+
+// update regenerates testdata/tool_registry.golden.json:
+//
+//	go test ./internal/adapters/inbound/mcp -run TestToolRegistryGolden -update
+var update = flag.Bool("update", false, "rewrite the MCP tool registry golden file")
 
 // wantTools is the curated tool surface: name -> read-only. EVERY tool is
 // read-only in this phase; the approve action stays REST/operator-only.
@@ -181,4 +191,38 @@ func TestUnconfiguredServerAnswersReadSideUnavailable(t *testing.T) {
 		h.fail(t, name, args, "read-side-unavailable")
 	}
 	h.fail(t, "simulate_transfer_options", map[string]any{}, "read-models-unavailable")
+}
+
+// TestToolRegistryGolden pins the whole advertised registry (names,
+// descriptions, annotations, input AND output schemas) byte for byte, so any
+// change to what an MCP client sees shows up as a reviewed golden diff.
+func TestToolRegistryGolden(t *testing.T) {
+	h := newHarness(t)
+	res, err := h.session.ListTools(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("list tools: %v", err)
+	}
+	sort.Slice(res.Tools, func(i, j int) bool { return res.Tools[i].Name < res.Tools[j].Name })
+	got, err := json.MarshalIndent(res.Tools, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = append(got, '\n')
+
+	path := filepath.Join("testdata", "tool_registry.golden.json")
+	if *update {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read golden (run with -update to create it): %v", err)
+	}
+	if string(got) != string(want) {
+		t.Fatalf("the MCP tool registry drifted from %s; review the change and re-run with -update.\ngot:\n%s", path, got)
+	}
 }

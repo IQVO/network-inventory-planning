@@ -299,6 +299,7 @@ func (h *mcpHarness) ok(t *testing.T, name string, args map[string]any) map[stri
 		t.Fatalf("%s returned a tool error: %s", name, resText(res))
 	}
 	sc, isMap := res.StructuredContent.(map[string]any)
+	sc = plainJSON(t, sc) // numbers as float64 (go-sdk 1.9)
 	if !isMap {
 		t.Fatalf("%s: structured content = %#v, want an object", name, res.StructuredContent)
 	}

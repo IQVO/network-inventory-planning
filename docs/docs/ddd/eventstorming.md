@@ -128,7 +128,9 @@ flowchart LR
   G1 --> E8[TransferStateAdvanced, every transition]:::event
   T1[Health ticker]:::policy --> E7[TransferStuckDetected]:::event
   H1[TransferArrived may never fire]:::hotspot -.- E5
-  H2[Missing dispatch path withholds the dispatch demand with no re-release]:::hotspot -.- P1
+  P1 --> W1[Dispatch withheld while the dispatch path is unset]:::readmodel
+  T2[Withheld-dispatch sweep]:::policy --> W1
+  T2 --> E2
   classDef aggregate fill:#f7d84a,stroke:#b39b12,color:#000
   classDef event fill:#f6a04d,stroke:#b8661c,color:#000
   classDef policy fill:#c39bd3,stroke:#7d4f91,color:#000

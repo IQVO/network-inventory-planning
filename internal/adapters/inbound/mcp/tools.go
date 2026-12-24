@@ -159,7 +159,7 @@ func (d Deps) listTransfers(ctx context.Context, in listTransfersInput) (transfe
 // --- find_stuck_transfers -----------------------------------------------------
 
 type findStuckInput struct {
-	OlderThanMinutes int    `json:"older_than_minutes" jsonschema:"a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive"`
+	OlderThanMinutes int    `json:"older_than_minutes" jsonschema:"a transfer is stuck when its state has not changed for MORE than this many minutes; must be positive and at most 5256000 (ten years)"`
 	State            string `json:"state,omitempty" jsonschema:"only look at transfers in this NON-terminal state (DRAFT, PROPOSED, APPROVED, ALLOCATING, ALLOCATED, RELEASING, PICKED, IN_TRANSIT or ARRIVED), e.g. ALLOCATING; omit for every non-terminal state"`
 	Limit            int    `json:"limit,omitempty" jsonschema:"page size, 1 to 200; defaults to 50"`
 }
@@ -168,8 +168,12 @@ func (d Deps) findStuckTransfers(ctx context.Context, in findStuckInput) (transf
 	if d.FindStuckTransfers == nil {
 		return transferPageOutput{}, errReadSideUnavailable()
 	}
+	olderThan, err := usecases.StuckThresholdFromMinutes(in.OlderThanMinutes)
+	if err != nil {
+		return transferPageOutput{}, mapError(err)
+	}
 	page, err := d.FindStuckTransfers.Execute(ctx, usecases.FindStuckInput{
-		OlderThan: time.Duration(in.OlderThanMinutes) * time.Minute,
+		OlderThan: olderThan,
 		State:     in.State,
 		Limit:     in.Limit,
 	})
@@ -239,6 +243,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"sku, quantity, picked quantity, origin and destination sites, reservation id once allocated, rejection reason once unfulfillable, " +
 			"and the full audit trail of state transitions (timestamp and cause of each). Read-only; fails with transfer-not-found for an unknown id.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.getTransfer)
 
 	addTool(server, &mcp.Tool{
@@ -246,6 +251,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 		Description: "Page through inter-warehouse transfers, newest first, optionally filtered by state and by a site (origin or destination). " +
 			"total is the number of matches before paging. Read-only.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.listTransfers)
 
 	addTool(server, &mcp.Tool{
@@ -253,6 +259,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 		Description: "Find transfers that are not advancing: those in a NON-terminal state (RECEIVED, UNFULFILLABLE and CANCELLED are finished and never reported) " +
 			"whose state has been unchanged for longer than older_than_minutes, stalest first. Optionally narrow to one state, e.g. ALLOCATING for an allocation reply that never arrived. Read-only.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.findStuckTransfers)
 
 	addTool(server, &mcp.Tool{
@@ -261,6 +268,7 @@ func (d Deps) registerTools(server *mcp.Server) {
 			"its capacity over the published plan window and the resulting headroom (negative means short). Advisory only: it reserves and moves nothing. " +
 			"Fail-closed per site: a site with a missing or stale fact is left out; fails with read-models-incomplete only when no site has complete, fresh facts. Read-only.",
 		Annotations: readOnly,
+		Meta:        authorityL1Meta(),
 	}, d.simulateTransferOptions)
 }
 

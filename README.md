@@ -175,6 +175,7 @@ rebalance; when it is set, `PACK_LEVEL_CONSUMER_GROUP` is required with it
 | `TRANSFER_PICK_CPT_OFFSET` | `2h` | CPT horizon of the pick demand |
 | `TRANSFER_DISPATCH_PATH_ID` | *(unset = no dispatch demand)* | Path id of the dispatch-leg demand; a `TransferPicked` fact still moves the transfer to `PICKED` |
 | `TRANSFER_DISPATCH_CPT_OFFSET` | `3h` | CPT horizon of the dispatch demand |
+| `DISPATCH_RELEASE_SWEEP_INTERVAL` | `1m` | Withheld-dispatch release sweep tick (ADR 0026): releases the dispatch demands owed by transfers picked while the dispatch leg was unset; `0` disables |
 | `NIP_HEALTH_CHECK_INTERVAL` | `5m` | Saga-health (stuck transfer) check tick (ADR 0007); `0` disables |
 | `NIP_STUCK_THRESHOLDS` | `ALLOCATING=1h,RELEASING=1h,PICKED=24h,IN_TRANSIT=72h` (other non-terminal states 24h) | `STATE=DURATION` overrides merged over the defaults |
 | `NIP_REBALANCE_SCHEDULE` | *(unset = off)* | Interval of the observe-only scheduled rebalance; needs the outbox |
@@ -251,9 +252,14 @@ RFC 9457 `application/problem+json` (`type` is a slug such as `not-found`,
 idempotency-keyed (`Idempotency-Key`, 1-128 printable ASCII, a fresh UUID per
 logical submit): a replay answers the stored response with
 `Idempotency-Replayed: true`, a key reused with a different request is a 409
-`idempotency-key-reused`, a missing key a 400. Refusals follow their problem
+`idempotency-key-reused`, a missing key a 400. A stored answer is kept for 24
+hours (`contract.IdempotencyTTL`, ADR 0024's addendum): past the window the key
+is free again — the same request executes once more, a different request under
+it is a new request — and an hourly purge deletes the expired rows. Refusals
+follow their problem
 type's replay class ([ADR-0024](docs/docs/adr/0024-every-problem-type-has-a-replay-class.md)):
-a FINAL refusal is stored and replayed, a RETRYABLE one (a cause that can
+a FINAL refusal is stored and replayed (for that 24h window), a RETRYABLE one
+(a cause that can
 change, e.g. `facts-incomplete`) is not stored — the key is released and the
 retry executes. Collections are keyset-paged:
 `limit` (1-500, default 100) and `cursor`, answered as `{items, nextCursor}`
@@ -315,7 +321,8 @@ DATABASE_URL=postgres://nip:***@localhost:5432/nip?sslmode=disable go run ./cmd/
 (JSON-RPC over HTTP, Agent Card at `/.well-known/agent-card.json`, endpoint at
 `/` and `/a2a`, default `:8093`). It is read-only and offers two goal-shaped
 skills, `transfer_status` and `find_stuck_transfers`
-([ADR-0020](docs/docs/adr/0020-a2a-inbound-adapter.md)). A2A carries delegation only;
+([ADR-0020](docs/docs/adr/0020-a2a-inbound-adapter.md)), both tagged
+`authority:L1` on the Agent Card ([ADR-0025](docs/docs/adr/0025-agent-authority-levels.md)). A2A carries delegation only;
 facts still leave as CloudEvents through the transactional outbox of the api binary.
 Enable with `a2a.enabled=true` (`A2A_AGENT_URL` defaults to the in-cluster
 Service DNS, override with `a2a.agentUrl`; `a2a.route.enabled` adds the Kong route).

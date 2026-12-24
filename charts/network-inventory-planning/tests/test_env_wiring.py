@@ -42,6 +42,7 @@ EXPECTED_ENV = {
     "TRANSFER_DISPATCH_CPT_OFFSET",
     "OUTBOX_RELAY_ENABLED",
     "OUTBOX_MAX_ATTEMPTS",
+    "DISPATCH_RELEASE_SWEEP_INTERVAL",
     "DATABASE_URL",
     "MIGRATIONS_DATABASE_URL",
     "KAFKA_BROKERS",
@@ -111,6 +112,7 @@ MCP_FORBIDDEN_ENV = {
     "KAFKA_BROKERS",
     "OUTBOX_RELAY_ENABLED",
     "OUTBOX_MAX_ATTEMPTS",
+    "DISPATCH_RELEASE_SWEEP_INTERVAL",
     "SITE_CAPABILITY_CONSUMER_GROUP",
     "SITE_SKU_DEMAND_CONSUMER_GROUP",
     "CAPACITY_PLAN_CONSUMER_GROUP",
@@ -159,6 +161,7 @@ PROJECTOR_FORBIDDEN_ENV = {
     "MIGRATIONS_DATABASE_URL",
     "OUTBOX_RELAY_ENABLED",
     "OUTBOX_MAX_ATTEMPTS",
+    "DISPATCH_RELEASE_SWEEP_INTERVAL",
     "SITE_CAPABILITY_CONSUMER_GROUP",
     "SITE_SKU_DEMAND_CONSUMER_GROUP",
     "CAPACITY_PLAN_CONSUMER_GROUP",
@@ -371,6 +374,13 @@ def main() -> int:
     # fleet's 20 and 0 (unlimited) renders as is, never dropped as empty.
     if plain.get("OUTBOX_MAX_ATTEMPTS") != "20":
         failures.append(f"OUTBOX_MAX_ATTEMPTS = {plain.get('OUTBOX_MAX_ATTEMPTS')!r}, want '20' by default (ADR 0016)")
+    # DISPATCH_RELEASE_SWEEP_INTERVAL (ADR 0026): rendered at the binary's
+    # own default (defaultDispatchSweepInterval = 1m); "0" turns it off.
+    if plain.get("DISPATCH_RELEASE_SWEEP_INTERVAL") != "1m":
+        failures.append(f"DISPATCH_RELEASE_SWEEP_INTERVAL = {plain.get('DISPATCH_RELEASE_SWEEP_INTERVAL')!r}, want '1m' (the binary default, ADR 0026)")
+    sweep_off, _ = deployment_env(render(ENABLE_EVERYTHING + ["--set-string", "config.dispatchReleaseSweepInterval=0"]))
+    if sweep_off.get("DISPATCH_RELEASE_SWEEP_INTERVAL") != "0":
+        failures.append(f"config.dispatchReleaseSweepInterval=0 rendered {sweep_off.get('DISPATCH_RELEASE_SWEEP_INTERVAL')!r}, want '0' (off)")
     tuned, _ = deployment_env(render(ENABLE_EVERYTHING + ["--set-string", "config.outboxMaxAttempts=0"]))
     if tuned.get("OUTBOX_MAX_ATTEMPTS") != "0":
         failures.append(f"config.outboxMaxAttempts=0 rendered {tuned.get('OUTBOX_MAX_ATTEMPTS')!r}, want '0' (unlimited)")

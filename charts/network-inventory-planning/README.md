@@ -53,6 +53,7 @@ helm template network-inventory-planning ./charts/network-inventory-planning
 | `config.transferDispatchPathId` | `""` | `TRANSFER_DISPATCH_PATH_ID` |
 | `config.transferDispatchCptOffset` | `""` | `TRANSFER_DISPATCH_CPT_OFFSET` (binary default 3h) |
 | `config.outboxRelayEnabled` | `"true"` | `OUTBOX_RELAY_ENABLED` — transactional-outbox relay drain |
+| `config.dispatchReleaseSweepInterval` | `"1m"` | `DISPATCH_RELEASE_SWEEP_INTERVAL` — how often PICKED transfers whose dispatch demand was withheld (dispatch leg unset at pick time) get it released; `"0"` = off (ADR 0026) |
 | `config.outboxMaxAttempts` | `"20"` | `OUTBOX_MAX_ATTEMPTS` — relay attempt cap: a row that failed this many sends is excluded and logged at ERROR; `"0"` = unlimited (ADR 0016) |
 | `database.url` | `""` | Inline `DATABASE_URL`; prefer `database.existingSecret` |
 | `database.existingSecret` | `""` | Existing Secret name with `DATABASE_URL` key (`secretKeyRef`) |
@@ -80,7 +81,7 @@ helm template network-inventory-planning ./charts/network-inventory-planning
 | `a2a.migrationsPath` / `a2a.logLevel` | `migrations` / `info` | `MIGRATIONS_PATH` / `LOG_LEVEL` |
 | `a2a.resources` / `a2a.replicaCount` / `a2a.extraEnv` | 100m/128Mi req, 500m/256Mi lim / `1` / `[]` | A2A container sizing and extra env |
 | `frontend.enabled` | `false` | Renders the console-remote nginx pod (`nip_mfe`, ADR 0010): its own Deployment + ClusterIP Service, `component=frontend`. No Ingress/HTTPRoute |
-| `frontend.image.repository` / `frontend.image.tag` | `warehouse/network-inventory-planning-frontend` / chart appVersion | Image built from `web/Dockerfile` (side-loaded in kind, never pulled) |
+| `frontend.image.repository` / `frontend.image.tag` | `warehouse/network-inventory-planning-frontend` / chart appVersion | Image built from `web/Dockerfile` (on k3s the released tag is pulled by the node; nothing is side-loaded) |
 | `frontend.service.port` / `frontend.service.targetPort` | `80` / `8080` | Frontend Service (nginx-unprivileged listens on 8080) |
 | `frontend.replicaCount` / `frontend.resources` | `1` / 100m/128Mi req, 500m/256Mi lim | Frontend sizing |
 | Liveness / readiness / startup probes | `/healthz` | startup: 2s×30; readiness flips with the drain |

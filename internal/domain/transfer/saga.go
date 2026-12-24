@@ -175,6 +175,7 @@ type InterWarehouseTransfer struct {
 	allocations         []Allocation
 	allocationExpiresAt time.Time
 	pickedQuantity      int
+	dispatchWithheld    bool
 	stowAllocations     []StowAllocation
 	rejectionReason     RejectionReason
 	audit               []AuditEntry
@@ -318,6 +319,9 @@ func (t *InterWarehouseTransfer) transition(to TransferState, event, reason stri
 	})
 	t.state = to
 	t.updatedAt = occurredAt
+	if to != StatePicked {
+		t.dispatchWithheld = false
+	}
 }
 
 // checkAllocationReply proves the reply answers THIS transfer's single line

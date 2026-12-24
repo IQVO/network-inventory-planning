@@ -515,6 +515,7 @@ func InitializeScenario(sc *godog.ScenarioContext) {
 	w.registerHTTPSteps(sc)
 	w.registerFactSteps(sc)
 	w.registerSagaSteps(sc)
+	w.registerDispatchSweepSteps(sc)
 	w.registerReportSteps(sc)
 	w.registerCatalogueSteps(sc)
 	w.registerRulesSteps(sc)

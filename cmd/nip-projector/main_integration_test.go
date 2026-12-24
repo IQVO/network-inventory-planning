@@ -159,7 +159,7 @@ func itEnsureTopic(t *testing.T, brokers []string, topic string) {
 // itProduce writes already-encoded messages onto the broker.
 func itProduce(t *testing.T, brokers []string, msgs []kafka.Encoded) {
 	t.Helper()
-	w := &kafkago.Writer{Addr: kafkago.TCP(brokers...), Balancer: &kafkago.Hash{}}
+	w := &kafkago.Writer{RequiredAcks: kafkago.RequireOne, Addr: kafkago.TCP(brokers...), Balancer: &kafkago.Hash{}}
 	defer func() { _ = w.Close() }()
 	kmsgs := make([]kafkago.Message, 0, len(msgs))
 	for _, m := range msgs {

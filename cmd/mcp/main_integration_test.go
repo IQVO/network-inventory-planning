@@ -83,6 +83,7 @@ func TestMCPOverRealPostgres(t *testing.T) {
 		t.Fatalf("get_transfer: err=%v res=%+v", err, res)
 	}
 	got := res.StructuredContent.(map[string]any)
+	got = plainJSON(t, got) // numbers as float64 (go-sdk 1.9)
 	if got["state"] != "PROPOSED" || got["origin_site_id"] != "WH1" || len(got["audit"].([]any)) != 2 {
 		t.Fatalf("get_transfer = %#v", got)
 	}
@@ -93,6 +94,7 @@ func TestMCPOverRealPostgres(t *testing.T) {
 		t.Fatalf("find_stuck_transfers: err=%v res=%+v", err, res)
 	}
 	stuck := res.StructuredContent.(map[string]any)
+	stuck = plainJSON(t, stuck) // numbers as float64 (go-sdk 1.9)
 	if stuck["total"] != float64(1) {
 		t.Fatalf("find_stuck_transfers = %#v, want the one stuck transfer", stuck)
 	}

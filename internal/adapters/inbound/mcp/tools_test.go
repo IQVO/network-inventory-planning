@@ -157,8 +157,20 @@ func TestFindStuckTransfersRejectsBadArguments(t *testing.T) {
 	h := newHarness(t)
 	h.fail(t, "find_stuck_transfers", map[string]any{"older_than_minutes": 0}, "invalid-query:")
 	h.fail(t, "find_stuck_transfers", map[string]any{"older_than_minutes": -5}, "invalid-query:")
+	// Above ten years (the A2A skill's bound): refused, never wrapped into a negative or a smaller threshold.
+	for _, minutes := range []int{10*365*24*60 + 1, 2_000_000_000_000_000, 9_000_000_000_000_000} {
+		h.fail(t, "find_stuck_transfers", map[string]any{"older_than_minutes": minutes}, "invalid-query: transfer query: invalid request: older_than_minutes must not exceed 5256000")
+	}
 	h.fail(t, "find_stuck_transfers", map[string]any{"older_than_minutes": 10, "state": "RECEIVED"}, "terminal")
 	h.fail(t, "find_stuck_transfers", map[string]any{"older_than_minutes": 10, "state": "FLYING"}, "invalid-query:")
+}
+
+// Exactly ten years is the largest accepted threshold: nothing is that stale, but it is not refused.
+func TestFindStuckTransfersAcceptsTenYears(t *testing.T) {
+	out := newHarness(t).ok(t, "find_stuck_transfers", map[string]any{"older_than_minutes": 10 * 365 * 24 * 60})
+	if got := transferIDs(t, out); len(got) != 0 {
+		t.Fatalf("stuck for ten years -> %v", got)
+	}
 }
 
 func TestSimulateTransferOptionsReturnsTheAdvisorySimulation(t *testing.T) {

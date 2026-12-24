@@ -172,8 +172,9 @@ type ApplyTransferPick struct {
 // log-and-skip: the fact consumer warns and commits past the message instead
 // of retrying it forever (returning the error from inside the unit of work
 // rolled PICKED back AND wedged the whole partition behind this one message).
-// The transfer then sits in PICKED with no dispatch demand until an operator
-// fixes the configuration, which stuck-transfer triage surfaces.
+// The transfer then sits in PICKED with its dispatch demand recorded as
+// withheld; once the dispatch leg is configured, the withheld-dispatch sweep
+// (ReleaseWithheldDispatches, ADR 0026) publishes the same demand.
 func (u ApplyTransferPick) Execute(ctx context.Context, in ApplyPickInput) error {
 	var releaseErr error
 	ierr := u.UoW.Do(ctx, func(ctx context.Context) error {
@@ -185,6 +186,17 @@ func (u ApplyTransferPick) Execute(ctx context.Context, in ApplyPickInput) error
 		if err := trf.MarkPicked(in.Picked, in.OccurredAt); err != nil {
 			return err
 		}
+		if err := u.Release.ValidateDispatch(); err != nil {
+			// The fact is still applied (it happened) and the transition
+			// commits; only the dispatch demand is withheld, and recorded
+			// as owed so the withheld-dispatch sweep releases it once the
+			// dispatch leg is configured (ADR 0026). Reported after the
+			// commit, see Execute's doc comment.
+			releaseErr = err
+			if werr := trf.WithholdDispatch(); werr != nil {
+				return werr
+			}
+		}
 		if err := u.Transfers.UpdateState(ctx, trf); err != nil {
 			return err
 		}
@@ -193,11 +205,7 @@ func (u ApplyTransferPick) Execute(ctx context.Context, in ApplyPickInput) error
 		if err := publishStateAdvanced(ctx, u.Events, trf, loadedVersion); err != nil {
 			return err
 		}
-		if err := u.Release.ValidateDispatch(); err != nil {
-			// The fact is still applied (it happened) and the transition
-			// commits; only the dispatch demand is withheld. Reported after
-			// the commit, see Execute's doc comment.
-			releaseErr = err
+		if releaseErr != nil {
 			return nil
 		}
 		return u.Events.Publish(ctx, dispatchDemand(trf, u.Release, in.OccurredAt))

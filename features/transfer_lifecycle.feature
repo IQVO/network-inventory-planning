@@ -192,6 +192,19 @@ Feature: Transfer saga state machine
     And transfer "T1" is in state "PICKED"
     And the work demand "{T1}:dispatch" was not released
 
+  Scenario: A withheld dispatch demand is released once the dispatch leg is configured
+    Given the dispatch work release is not configured
+    And a transfer "T1" in state "ALLOCATED"
+    When a "TransferPicked" fact for 3 units arrives for transfer "T1"
+    And the withheld-dispatch sweep runs
+    Then the work demand "{T1}:dispatch" was not released
+    When the dispatch work release is configured again
+    And the withheld-dispatch sweep runs
+    And the withheld-dispatch sweep runs
+    Then the TRANSFER_DISPATCH work demand "{T1}:dispatch" for 3 units was released
+    And the work demand "{T1}:dispatch" was released 1 time
+    And transfer "T1" is in state "PICKED"
+
   Scenario: Facts for one transfer never touch another
     Given an approved transfer "T1"
     And an approved transfer "T2"

@@ -1,0 +1,502 @@
+# Interactions of network-inventory-planning (STANDARD.md Part B): every call this
+# context MAKES (technology + operation + business) and every event it
+# consumes (subscriptions).
+#
+# Outbound rest / mcp / a2a interactions: NONE. This context calls no sibling
+# synchronously (CLAUDE.md: it recommends transfers and learns of the world
+# only through CloudEvents; the local pack_levels view exists so no planning
+# path calls product-master, ADR 0017). The only invocation technology it
+# uses is event.publish, through the transactional outbox drained by the
+# cmd/network-inventory-planning relay, on two topics: the integration topic
+# warehouse.network-inventory-planning.events and the analytics topic
+# warehouse.network-inventory-planning.analytics (saga-health occurrences,
+# consumed by this context's own nip-projector).
+#
+# Triggers: the MCP tools and the A2A skills of this context are read-only
+# queries and publish nothing, so every publishing use case is reached by
+# REST (cmd/network-inventory-planning), a consumed event, or a scheduled
+# PeriodicRunner ("saga health check", "scheduled rebalance").
+apiVersion: warehouse/interactions/v1
+application: ../application.yaml
+
+interactions:
+
+  # --- ApproveTransfer
+  - id: approve-transfer-publish-transfer-plan-approved
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferPlanApproved
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.events, type: com.warehouse.wes.network-inventory-planning.transfer.TransferPlanApproved }
+    business:
+      capability: transfer.saga
+      process: transfer-approval
+      useCase: ApproveTransfer
+      triggers:
+        - { kind: api, via: rest, ref: approveTransfer, actor: human:inventory-planner }
+      purpose: Announce that an operator accepted a transfer proposal, with the approved quantity, lane and policy version.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: approve-transfer-publish-transfer-allocation-requested
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferAllocationRequested
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.events, type: com.warehouse.wes.network-inventory-planning.transfer.TransferAllocationRequested }
+    business:
+      capability: transfer.saga
+      process: transfer-approval
+      useCase: ApproveTransfer
+      triggers:
+        - { kind: api, via: rest, ref: approveTransfer, actor: human:inventory-planner }
+      purpose: Command inventory-storage to allocate origin stock for the approved transfer (APPROVED to ALLOCATING).
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: approve-transfer-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-approval
+      useCase: ApproveTransfer
+      triggers:
+        - { kind: api, via: rest, ref: approveTransfer, actor: human:inventory-planner }
+      purpose: Analytics occurrence of each creation transition of the transfer (DRAFT, PROPOSED, APPROVED, ALLOCATING) for saga-health reports.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- CancelTransfer
+  - id: cancel-transfer-publish-transfer-allocation-release-requested
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferAllocationReleaseRequested
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.events, type: com.warehouse.wes.network-inventory-planning.transfer.TransferAllocationReleaseRequested }
+    business:
+      capability: transfer.saga
+      process: transfer-cancellation
+      useCase: CancelTransfer
+      triggers:
+        - { kind: api, via: rest, ref: cancelTransfer, actor: human:inventory-planner }
+      purpose: Command inventory-storage to resolve the origin hold of a cancelled ALLOCATED transfer (ALLOCATED to RELEASING).
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: cancel-transfer-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-cancellation
+      useCase: CancelTransfer
+      triggers:
+        - { kind: api, via: rest, ref: cancelTransfer, actor: human:inventory-planner }
+      purpose: Analytics occurrence of the cancellation transition (to CANCELLED, or ALLOCATED to RELEASING).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferAllocation
+  - id: apply-transfer-allocation-publish-work-demand-released
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendWorkDemandReleased
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.events, type: com.warehouse.wes.network-inventory-planning.workdemand.WorkDemandReleased }
+    business:
+      capability: transfer.saga
+      process: transfer-origin-allocation
+      useCase: ApplyTransferAllocation
+      triggers:
+        - { kind: event, ref: com.warehouse.wms.inventory-storage.reservation.TransferStockAllocated, actor: system }
+      purpose: Release the pick leg of the allocated transfer to WES as warehouse work, in the same transaction as ALLOCATING to ALLOCATED.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: apply-transfer-allocation-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-origin-allocation
+      useCase: ApplyTransferAllocation
+      triggers:
+        - { kind: event, ref: com.warehouse.wms.inventory-storage.reservation.TransferStockAllocated, actor: system }
+      purpose: Analytics occurrence of the ALLOCATING to ALLOCATED transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferRejection
+  - id: apply-transfer-rejection-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-origin-allocation
+      useCase: ApplyTransferRejection
+      triggers:
+        - { kind: event, ref: com.warehouse.wms.inventory-storage.reservation.TransferStockAllocationRejected, actor: system }
+      purpose: Analytics occurrence of the ALLOCATING to UNFULFILLABLE transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferAllocationReleased
+  - id: apply-transfer-allocation-released-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-cancellation
+      useCase: ApplyTransferAllocationReleased
+      triggers:
+        - { kind: event, ref: com.warehouse.wms.inventory-storage.reservation.TransferStockAllocationReleased, actor: system }
+      purpose: Analytics occurrence of the RELEASING to CANCELLED transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferPick
+  - id: apply-transfer-pick-publish-work-demand-released
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendWorkDemandReleased
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.events, type: com.warehouse.wes.network-inventory-planning.workdemand.WorkDemandReleased }
+    business:
+      capability: transfer.saga
+      process: transfer-dispatch
+      useCase: ApplyTransferPick
+      triggers:
+        - { kind: event, ref: com.warehouse.wes.fulfillment-execution.transfer.TransferPicked, actor: system }
+      purpose: Release the dispatch leg of the picked transfer to WES as warehouse work, carrying the picked quantity.
+      criticality: best-effort
+      onFailure: outbox-retry
+  - id: apply-transfer-pick-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-dispatch
+      useCase: ApplyTransferPick
+      triggers:
+        - { kind: event, ref: com.warehouse.wes.fulfillment-execution.transfer.TransferPicked, actor: system }
+      purpose: Analytics occurrence of the ALLOCATED to PICKED transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferDispatched
+  - id: apply-transfer-dispatched-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-dispatch
+      useCase: ApplyTransferDispatched
+      triggers:
+        - { kind: event, ref: com.warehouse.wes.fulfillment-execution.transfer.TransferDispatched, actor: system }
+      purpose: Analytics occurrence of the PICKED to IN_TRANSIT transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferArrival
+  - id: apply-transfer-arrival-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-receipt
+      useCase: ApplyTransferArrival
+      triggers:
+        - { kind: event, ref: com.warehouse.wes.fulfillment-execution.transfer.TransferArrived, actor: system }
+      purpose: Analytics occurrence of the IN_TRANSIT to ARRIVED transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferReceiptStaged
+  - id: apply-transfer-receipt-staged-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-receipt
+      useCase: ApplyTransferReceiptStaged
+      triggers:
+        - { kind: event, ref: com.warehouse.wms.inventory-storage.stock.TransferReceiptStaged, actor: system }
+      purpose: Analytics occurrence of the scan-driven IN_TRANSIT to ARRIVED transition.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyTransferStow
+  - id: apply-transfer-stow-publish-transfer-state-advanced-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStateAdvanced
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStateAdvanced }
+    business:
+      capability: transfer.saga
+      process: transfer-receipt
+      useCase: ApplyTransferStow
+      triggers:
+        - { kind: event, ref: com.warehouse.wms.inventory-storage.stock.TransferStockStowed, actor: system }
+      purpose: Analytics occurrence of the ARRIVED to RECEIVED transition (terminal).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- CheckStuckTransfers
+  - id: check-stuck-transfers-publish-transfer-stuck-detected-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendTransferStuckDetected
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.TransferStuckDetected }
+    business:
+      capability: transfer.saga-health
+      process: stuck-transfer-detection
+      useCase: CheckStuckTransfers
+      triggers:
+        - { kind: schedule, ref: saga health check, actor: system }
+      purpose: Flag a non-terminal transfer whose state is older than its per-state threshold; observe-only, never mutates the saga.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- RunScheduledRebalance
+  - id: run-scheduled-rebalance-publish-rebalance-run-completed-analytics
+    technology: event.publish
+    operation:
+      asset: network-inventory-planning/asyncapi
+      id: sendRebalanceRunCompleted
+      effect: write
+      event: { channel: warehouse.network-inventory-planning.analytics, type: com.warehouse.wes.network-inventory-planning.saga.RebalanceRunCompleted }
+    business:
+      capability: transfer.rebalance
+      process: scheduled-rebalance
+      useCase: RunScheduledRebalance
+      triggers:
+        - { kind: schedule, ref: scheduled rebalance, actor: system }
+      purpose: Announce one completed observe-only rebalance pass planned from the Rebalance Policy and Transfer Lane catalogues.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+subscriptions:
+  - id: consume-facility-layout-site-capability-changed
+    operation:
+      asset: facility-layout/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/facility-layout.asyncapi.yaml
+      id: onFacilityEvent
+      consumerOperation: receiveSiteCapabilityChanged   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.facility.events
+        types:
+          - com.warehouse.wms.facility-layout.site.SiteCapabilityChanged
+    business:
+      capability: planning.site-capability
+      process: planning-snapshot
+      projection: SiteCapabilityRepository
+      purpose: Keep the local site_capability read model (origin- and destination-enabled per site) current for the planning snapshot.
+  - id: consume-order-management-site-sku-demand-changed
+    operation:
+      asset: order-management/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/order-management.asyncapi.yaml
+      id: consumeOrderManagementEvents
+      consumerOperation: receiveSiteSkuDemandChanged   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.order-management.events
+        types:
+          - com.warehouse.wes.order-management.siteskudemand.SiteSkuDemandChanged
+    business:
+      capability: planning.site-demand
+      process: planning-snapshot
+      projection: SiteSkuDemandRepository
+      purpose: Keep the local site_sku_demand read model (per site and SKU demand due in the plan window) current for the planning snapshot.
+  - id: consume-warehouse-planning-capacity-plan-published
+    operation:
+      asset: warehouse-planning/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/warehouse-planning.asyncapi.yaml
+      id: receiveWarehousePlanningEvents
+      consumerOperation: receiveCapacityPlanPublished   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.warehouse-planning.events
+        types:
+          - com.warehouse.wes.warehouse-planning.capacityplan.CapacityPlanPublished
+    business:
+      capability: planning.site-capacity
+      process: planning-snapshot
+      projection: PublishedCapacityPlanRepository
+      purpose: Keep the local published_capacity_plan read model (capacity over the plan window) current for the planning snapshot.
+  - id: consume-product-master-product-pack-level-declared
+    operation:
+      asset: product-master/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/product-master.asyncapi.yaml
+      id: receiveProductEvents
+      consumerOperation: receiveProductPackLevelDeclared   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.product-master.events
+        types:
+          - com.warehouse.wms.product-master.product.ProductPackLevelDeclared
+    business:
+      capability: planning.pack-level
+      process: case-multiple-rounding
+      useCases: [ApplyPackLevel]
+      purpose: Keep the local pack_levels view current so case SKUs round to whole cases (ADR 0017).
+  - id: consume-product-master-product-pack-level-retired
+    operation:
+      asset: product-master/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/product-master.asyncapi.yaml
+      id: receiveProductEvents
+      consumerOperation: receiveProductPackLevelRetired   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.product-master.events
+        types:
+          - com.warehouse.wms.product-master.product.ProductPackLevelRetired
+    business:
+      capability: planning.pack-level
+      process: case-multiple-rounding
+      useCases: [ApplyPackLevel]
+      purpose: Retire a pack level in the local pack_levels view (ADR 0017).
+  - id: consume-inventory-storage-transfer-stock-allocated
+    operation:
+      asset: inventory-storage/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/inventory-storage.asyncapi.yaml
+      id: consumeInventoryStorageEvents
+      consumerOperation: receiveTransferStockAllocated   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.inventory.events
+        types:
+          - com.warehouse.wms.inventory-storage.reservation.TransferStockAllocated
+    business:
+      capability: transfer.saga
+      process: transfer-origin-allocation
+      useCases: [ApplyTransferAllocation]
+      purpose: Drive the saga ALLOCATING to ALLOCATED and release the pick demand.
+  - id: consume-inventory-storage-transfer-stock-allocation-rejected
+    operation:
+      asset: inventory-storage/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/inventory-storage.asyncapi.yaml
+      id: consumeInventoryStorageEvents
+      consumerOperation: receiveTransferStockAllocationRejected   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.inventory.events
+        types:
+          - com.warehouse.wms.inventory-storage.reservation.TransferStockAllocationRejected
+    business:
+      capability: transfer.saga
+      process: transfer-origin-allocation
+      useCases: [ApplyTransferRejection]
+      purpose: Drive the saga ALLOCATING to UNFULFILLABLE when inventory-storage refuses the origin allocation.
+  - id: consume-inventory-storage-transfer-stock-allocation-released
+    operation:
+      asset: inventory-storage/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/inventory-storage.asyncapi.yaml
+      id: consumeInventoryStorageEvents
+      consumerOperation: receiveTransferStockAllocationReleased   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.inventory.events
+        types:
+          - com.warehouse.wms.inventory-storage.reservation.TransferStockAllocationReleased
+    business:
+      capability: transfer.saga
+      process: transfer-cancellation
+      useCases: [ApplyTransferAllocationReleased]
+      purpose: Drive the saga RELEASING to CANCELLED once the origin hold is resolved (ADR 0022).
+  - id: consume-inventory-storage-transfer-receipt-staged
+    operation:
+      asset: inventory-storage/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/inventory-storage.asyncapi.yaml
+      id: consumeInventoryStorageEvents
+      consumerOperation: receiveTransferReceiptStaged   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.inventory.events
+        types:
+          - com.warehouse.wms.inventory-storage.stock.TransferReceiptStaged
+    business:
+      capability: transfer.saga
+      process: transfer-receipt
+      useCases: [ApplyTransferReceiptStaged]
+      purpose: Drive the saga IN_TRANSIT to ARRIVED from the scan-driven receiving at the destination.
+  - id: consume-inventory-storage-transfer-stock-stowed
+    operation:
+      asset: inventory-storage/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/inventory-storage.asyncapi.yaml
+      id: consumeInventoryStorageEvents
+      consumerOperation: receiveTransferStockStowed   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.inventory.events
+        types:
+          - com.warehouse.wms.inventory-storage.stock.TransferStockStowed
+    business:
+      capability: transfer.saga
+      process: transfer-receipt
+      useCases: [ApplyTransferStow]
+      purpose: Drive the saga ARRIVED to RECEIVED (terminal) with the destination stow allocations.
+  - id: consume-fulfillment-execution-transfer-picked
+    operation:
+      asset: fulfillment-execution/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/fulfillment-execution.asyncapi.yaml
+      id: consumeFulfillmentIntegrationEvents
+      consumerOperation: receiveTransferPicked   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.fulfillment.events
+        types:
+          - com.warehouse.wes.fulfillment-execution.transfer.TransferPicked
+    business:
+      capability: transfer.saga
+      process: transfer-dispatch
+      useCases: [ApplyTransferPick]
+      purpose: Drive the saga ALLOCATED to PICKED, record the picked quantity and release the dispatch leg.
+  - id: consume-fulfillment-execution-transfer-dispatched
+    operation:
+      asset: fulfillment-execution/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/fulfillment-execution.asyncapi.yaml
+      id: consumeFulfillmentIntegrationEvents
+      consumerOperation: receiveTransferDispatched   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.fulfillment.events
+        types:
+          - com.warehouse.wes.fulfillment-execution.transfer.TransferDispatched
+    business:
+      capability: transfer.saga
+      process: transfer-dispatch
+      useCases: [ApplyTransferDispatched]
+      purpose: Drive the saga PICKED to IN_TRANSIT.
+  - id: consume-fulfillment-execution-transfer-arrived
+    operation:
+      asset: fulfillment-execution/asyncapi    # pinned: internal/adapters/inbound/kafka/testdata/fulfillment-execution.asyncapi.yaml
+      id: consumeFulfillmentIntegrationEvents
+      consumerOperation: receiveTransferArrived   # this repo's apis/asyncapi.yaml
+      event:
+        channel: warehouse.fulfillment.events
+        types:
+          - com.warehouse.wes.fulfillment-execution.transfer.TransferArrived
+    business:
+      capability: transfer.saga
+      process: transfer-receipt
+      useCases: [ApplyTransferArrival]
+      purpose: Drive the saga IN_TRANSIT to ARRIVED (reserved kind; scan-driven receiving usually arrives first).

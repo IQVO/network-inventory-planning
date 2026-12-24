@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"strings"
 	"time"
@@ -30,9 +31,14 @@ const (
 	skillFindStuckTransfers = "find_stuck_transfers"
 )
 
+// authorityL1 is the AS-1 authority tag of a plain read skill (ADR 0025):
+// every skill on the card carries exactly one "authority:L<n>" tag.
+const authorityL1 = "authority:L1"
+
 // maxOlderThanMinutes bounds olderThanMinutes (ten years): beyond it the
 // minutes-to-Duration conversion would overflow into a negative threshold.
-const maxOlderThanMinutes = 10 * 365 * 24 * 60
+// It is the same bound the MCP tool applies (usecases.MaxOlderThanMinutes).
+const maxOlderThanMinutes = usecases.MaxOlderThanMinutes
 
 // skillRequest is the wire contract of every skill call: the first meaningful
 // message part carries (as a Data part, or a Text part holding the same JSON)
@@ -154,7 +160,7 @@ func decodeStrict(raw []byte, dst any) error {
 	if err := dec.Decode(dst); err != nil {
 		return err
 	}
-	if dec.More() {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return errors.New("unexpected data after the JSON document")
 	}
 	return nil
@@ -239,7 +245,7 @@ func problemFromUseCase(err error) *problem {
 	case errors.Is(err, transfer.ErrTransferNotFound):
 		return &problem{Type: problemTypeBase + "transfer-not-found", Title: "Transfer not found", Detail: err.Error(), Status: 404}
 	default:
-		slog.Error("a2a skill failed", "error", err)
+		slog.Error("a2a skill failed", "error", logReplacer.Replace(err.Error()))
 		return &problem{Type: problemTypeBase + "read-side-unavailable", Title: "Transfer read side is unavailable", Detail: "the transfer store could not be read", Status: 503}
 	}
 }

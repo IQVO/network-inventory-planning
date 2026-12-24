@@ -24,6 +24,7 @@ type Snapshot struct {
 	Allocations         []Allocation
 	AllocationExpiresAt time.Time
 	PickedQuantity      int
+	DispatchWithheld    bool
 	StowAllocations     []StowAllocation
 	RejectionReason     RejectionReason
 	Audit               []AuditEntry
@@ -53,6 +54,7 @@ func Rehydrate(s Snapshot) *InterWarehouseTransfer {
 		allocations:         append([]Allocation(nil), s.Allocations...),
 		allocationExpiresAt: s.AllocationExpiresAt,
 		pickedQuantity:      s.PickedQuantity,
+		dispatchWithheld:    s.DispatchWithheld,
 		stowAllocations:     append([]StowAllocation(nil), s.StowAllocations...),
 		rejectionReason:     s.RejectionReason,
 		audit:               append([]AuditEntry(nil), s.Audit...),

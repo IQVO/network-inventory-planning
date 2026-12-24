@@ -59,9 +59,10 @@ The OLTP migrations are `0001` to `0009`: `0001` planning read models (`processe
 `stow_allocations` plus named CHECKs, `0004` `rebalance_runs`, `0005` rebalance catalogue
 (`rebalance_policies`, `transfer_lanes`), `0006` `pack_levels`, `0007` case-rounding columns on the
 transfer, `0008` `idempotency_keys` and `0009` the `RELEASING` state. The analytical database has one
-migration, `0001_saga_facts`. `idempotency_keys` gets one row per `POST` and nothing in the repository
-prunes it (retention is at least 24 hours, the sweep is future work per ADR 0021), so watch its size;
-the `created_at` index exists for that sweep. The columns are in
+migration, `0001_saga_facts`. `idempotency_keys` gets one row per `POST`; a stored answer is
+kept for 24 hours (`contract.IdempotencyTTL`, ADR 0024's addendum) and the always-on hourly
+purge (batches of 500, `FOR UPDATE SKIP LOCKED`) deletes the expired rows through the
+`created_at` index, so the table no longer grows without bound. The columns are in
 [Entity-relationship](../ddd/entity-relationship.md).
 
 `MIGRATIONS_DATABASE_URL` (secret key `database.migrationsExistingSecretKey`,
@@ -182,6 +183,7 @@ Both run inside every API replica, only when an outbox publisher exists.
 
 | Ticker | Variable | Default | What a tick does |
 | --- | --- | --- | --- |
+| Withheld-dispatch release sweep | `DISPATCH_RELEASE_SWEEP_INTERVAL` | every 1m, at most 100 transfers per tick | Releases the dispatch `WorkDemandReleased` of `PICKED` transfers whose pick arrived while the dispatch leg was unset. One transaction per transfer clears `dispatch_withheld` and records the `DispatchDemandReleased` audit entry. A transfer changed at the same time is counted as a conflict and retried on the next tick. Runs only with the outbox and a configured dispatch leg (ADR 0026). |
 | Saga health check | `NIP_HEALTH_CHECK_INTERVAL`, `NIP_STUCK_THRESHOLDS` | every 5m; `ALLOCATING` 1h, `RELEASING` 1h, `PICKED` 24h, `IN_TRANSIT` 72h, others 24h | Reads up to 500 non-terminal transfers and writes one `TransferStuckDetected` outbox row per transfer older than its state's threshold. It never changes a transfer. |
 | Scheduled rebalance | `NIP_REBALANCE_SCHEDULE` | off | Builds the fail-closed snapshot, runs the planner, inserts a `rebalance_runs` row (`COMPLETED` or `FAILED` with `fail_closed_reason`) and writes a `RebalanceRunCompleted` row. It never approves anything. It plans from the Rebalance Policy and Transfer Lane catalogues (ADR 0015): with both empty every completed run records `proposal_count = 0`; fill them with `PUT /v1/rebalance-policies` and `PUT /v1/transfer-lanes`. An unreadable catalogue is a `FAILED` run (`load rebalance catalogue: …`). |
 

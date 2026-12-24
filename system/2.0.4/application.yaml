@@ -1,0 +1,34 @@
+# network-inventory-planning 2.0.4 (v2.0.4, f73bb28) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: network-inventory-planning
+  name: Network Inventory Planning
+  kind: bounded-context
+  version: 2.0.4
+  description: Network Inventory & Planning — network-tier bounded context (transfer option simulation,
+    approval saga, network fact read models)
+  repository: https://github.com/IQVO/network-inventory-planning
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: wes
+  name: WES
+  summary: 'Warehouse Execution System: planning, releasing and executing work on the floor.'
+boundedContext:
+  id: network-inventory-planning
+  name: Network Inventory Planning
+  classification: Core
+  tier: WES, inter-warehouse transfer planning
+  purpose: 'SKU placement, inventory balancing and inter-warehouse transfer orchestration: advisory transfer
+    proposals and an operator-approved transfer saga. Fails closed when its local facts are empty or stale.'
+  publishes:
+  - warehouse.network-inventory-planning.analytics
+  - warehouse.network-inventory-planning.events
+tags:
+- planning
+- transfer
+- rebalance
+- report
+assets: system-assets.yaml
+interactions: interactions.yaml
