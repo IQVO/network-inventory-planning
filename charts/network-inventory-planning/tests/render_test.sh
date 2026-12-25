@@ -89,4 +89,14 @@ grep -q 'value: /api/a2a/network-inventory-planning$' <<<"$a2a_route" || fail "t
 # A2A is off by default: no a2a resource renders unless asked for.
 if render --set database.existingSecret=nip-database --show-only templates/a2a-deployment.yaml 2>/dev/null | grep -q 'kind: Deployment'; then fail "the a2a Deployment rendered with default values"; fi
 
+# --- OpenTelemetry env on EVERY component (ADR 0027) ----------------------
+for pair in deployment: mcp-deployment:-mcp a2a-deployment:-a2a projector-deployment:-projector reports-deployment:-reports; do
+  dep="$(render -f "$chart_dir/ci/all-components-values.yaml" --set agents.colocate=false --set environment=staging --show-only "templates/${pair%%:*}.yaml")"
+  [[ "$(env_value "$dep" OTEL_SERVICE_NAME)" == "network-inventory-planning${pair#*:}" ]] || fail "${pair%%:*}: wrong or missing OTEL_SERVICE_NAME"
+  [[ "$(env_value "$dep" ENVIRONMENT)" == "staging" ]] || fail "${pair%%:*}: ENVIRONMENT missing"
+  for var in SERVICE_VERSION OTEL_EXPORTER_OTLP_ENDPOINT; do
+    [[ -n "$(env_value "$dep" "$var")" ]] || fail "${pair%%:*}: $var missing"
+  done
+done
+
 echo "PASS: network-inventory-planning chart render assertions"

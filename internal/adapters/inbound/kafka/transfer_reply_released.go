@@ -40,6 +40,7 @@ type transferStockAllocationReleasedData struct {
 func (c *TransferReplyConsumer) handleReleased(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data transferStockAllocationReleasedData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the TransferStockAllocationReleased payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed TransferStockAllocationReleased payload %s: %w", e.ID(), err))
 	}

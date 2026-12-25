@@ -22,7 +22,6 @@ import (
 	"time"
 
 	kafkago "github.com/segmentio/kafka-go"
-	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 )
 
@@ -139,8 +138,16 @@ func (l *consumeLoop) run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		msgCtx := otel.GetTextMapPropagator().Extract(ctx, readOnlyHeaderCarrier{headers: msg.Headers})
-		if err := l.retryUntilOK(ctx, policy, sleep, "handling", msg, func() error { return l.handle(msgCtx, msg) }); err != nil {
+		msgCtx, span := startConsumeSpan(ctx, msg)
+		err = l.retryUntilOK(msgCtx, policy, sleep, "handling", msg, func() error {
+			err := l.handle(msgCtx, msg)
+			if err != nil {
+				markFailed(msgCtx, describeErr(err))
+			}
+			return err
+		})
+		span.End()
+		if err != nil {
 			return err
 		}
 		// Commit ONLY now: the work is already durable, and if the
@@ -169,7 +176,7 @@ func (l *consumeLoop) retryUntilOK(ctx context.Context, p RetryPolicy, sleep sle
 			return ctx.Err()
 		}
 		l.logger.ErrorContext(ctx, l.name+" "+what+" failed; retrying the same message",
-			"error", sanitizeErr(err), "partition", msg.Partition, "offset", msg.Offset,
+			"error", describeErr(err), "partition", msg.Partition, "offset", msg.Offset,
 			"attempt", attempt, "retry_in", delay)
 		if err := sleep(ctx, delay); err != nil {
 			return err
@@ -185,21 +192,18 @@ func defaultLogger(logger *slog.Logger) *slog.Logger {
 	return logger
 }
 
-// readOnlyHeaderCarrier adapts a kafka-go message's header slice to
-// propagation.TextMapCarrier for READING the W3C traceparent/tracestate
-// on the consumer side (ADR 0007), so the handler runs as a child of the
-// producer's publish span. It is read-only: Set is a no-op because the
-// consumer never re-injects. (The outbound side's writable carrier lives
-// with the publisher, internal/adapters/outbound/kafka/tracing.go.)
-type readOnlyHeaderCarrier struct {
-	headers []kafkago.Header
+// headerCarrier adapts a kafka-go header slice to
+// propagation.TextMapCarrier: consumers extract from it and dead-letter
+// publishes replace the traceparent in it (ADR 0007).
+type headerCarrier struct {
+	headers *[]kafkago.Header
 }
 
-var _ propagation.TextMapCarrier = readOnlyHeaderCarrier{}
+var _ propagation.TextMapCarrier = headerCarrier{}
 
 // Get returns the value of the first header with the given key, or "".
-func (c readOnlyHeaderCarrier) Get(key string) string {
-	for _, h := range c.headers {
+func (c headerCarrier) Get(key string) string {
+	for _, h := range *c.headers {
 		if h.Key == key {
 			return string(h.Value)
 		}
@@ -207,13 +211,21 @@ func (c readOnlyHeaderCarrier) Get(key string) string {
 	return ""
 }
 
-// Set is a no-op: a consumer extracts, it never re-injects.
-func (c readOnlyHeaderCarrier) Set(string, string) {}
+// Set replaces the first header with the given key, or appends one.
+func (c headerCarrier) Set(key, value string) {
+	for i := range *c.headers {
+		if (*c.headers)[i].Key == key {
+			(*c.headers)[i] = kafkago.Header{Key: key, Value: []byte(value)}
+			return
+		}
+	}
+	*c.headers = append(*c.headers, kafkago.Header{Key: key, Value: []byte(value)})
+}
 
 // Keys lists every header key present.
-func (c readOnlyHeaderCarrier) Keys() []string {
-	keys := make([]string, 0, len(c.headers))
-	for _, h := range c.headers {
+func (c headerCarrier) Keys() []string {
+	keys := make([]string, 0, len(*c.headers))
+	for _, h := range *c.headers {
 		keys = append(keys, h.Key)
 	}
 	return keys
