@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	httpadapter "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/http"
@@ -66,7 +68,7 @@ const defaultDispatchSweepInterval = time.Minute
 
 func main() {
 	if err := run(); err != nil {
-		log.Fatal(err)
+		log.Fatal(errdesc.Safe(err))
 	}
 }
 
@@ -109,7 +111,7 @@ func run() error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := otelShutdown(shutdownCtx); err != nil {
-			logger.Error("telemetry shutdown failed", "error", err)
+			logger.Error("telemetry shutdown failed", "error", errdesc.Safe(err))
 		}
 	}()
 
@@ -173,7 +175,7 @@ func wire(ctx context.Context, logger *slog.Logger) (httpadapter.Handler, []func
 	closeAll := func() {
 		for _, c := range closers {
 			if err := c(); err != nil {
-				logger.Error("close failed", "error", err)
+				logger.Error("close failed", "error", errdesc.Safe(err))
 			}
 		}
 	}
@@ -290,7 +292,7 @@ func startRunners(ctx context.Context, runners []func() error, logger *slog.Logg
 			if err == nil {
 				err = errors.New("returned without an error while the service was still running")
 			}
-			logger.Error("consumer stopped", "error", err)
+			logger.Error("consumer stopped", "error", errdesc.Safe(err))
 			select {
 			case deaths <- fmt.Errorf("consumer stopped: %w", err):
 			default:

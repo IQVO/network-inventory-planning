@@ -8,11 +8,14 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	inboundkafka "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/kafka"
 	outboundkafka "github.com/claudioed/network-inventory-planning/internal/adapters/outbound/kafka"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/postgres"
 	"github.com/claudioed/network-inventory-planning/internal/application/ports"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // consumerDeps carries the wired ports startConsumers needs.
@@ -84,7 +87,7 @@ func outboxMaxAttemptsFromEnv(logger *slog.Logger) int {
 	n, err := strconv.Atoi(raw)
 	if err != nil || n < 0 {
 		logger.Warn("invalid OUTBOX_MAX_ATTEMPTS; using the default",
-			"value", raw, "default", postgres.DefaultOutboxMaxAttempts, "error", err)
+			"value", raw, "default", postgres.DefaultOutboxMaxAttempts, "error", errdesc.Safe(err))
 		return postgres.DefaultOutboxMaxAttempts
 	}
 	return n

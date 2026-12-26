@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/claudioed/network-inventory-planning/internal/adapters/kafka/cloudevents"
@@ -48,7 +50,7 @@ func describeErr(err error) string {
 	if errors.As(err, &pgErr) {
 		return "postgres error (SQLSTATE " + sanitizeLog(pgErr.Code) + ")"
 	}
-	return sanitizeLog(err.Error())
+	return sanitizeLog(errdesc.Safe(err))
 }
 
 // dataError describes why data does not decode into dst's type, naming only

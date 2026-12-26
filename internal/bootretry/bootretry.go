@@ -18,6 +18,8 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
 )
 
 // Retries and Delay bound the startup retry budget: 5 attempts with 4 waits
@@ -56,7 +58,7 @@ func RetryWithDelay(ctx context.Context, logger *slog.Logger, what string, base 
 		if attempt == Retries {
 			break
 		}
-		logger.Warn("retrying", "op", what, "attempt", attempt, "in", delay, "err", err)
+		logger.Warn("retrying", "op", what, "attempt", attempt, "in", delay, "err", errdesc.Safe(err))
 		select {
 		case <-ctx.Done():
 			return fmt.Errorf("%s: %w", what, ctx.Err())
