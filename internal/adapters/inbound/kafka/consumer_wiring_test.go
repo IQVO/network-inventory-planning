@@ -458,18 +458,18 @@ func TestSleepCtxWaitsAndCancels(t *testing.T) {
 	}
 }
 
-func TestReadOnlyHeaderCarrier(t *testing.T) {
-	carrier := readOnlyHeaderCarrier{headers: []kafkago.Header{
+func TestHeaderCarrier(t *testing.T) {
+	headers := []kafkago.Header{
 		{Key: "traceparent", Value: []byte("00-abc-def-01")},
 		{Key: "tracestate", Value: []byte("k=v")},
-	}}
-	// Set is a no-op: a consumer extracts, it never re-injects.
-	carrier.Set("traceparent", "overwritten")
-	if got := carrier.Get("traceparent"); got != "00-abc-def-01" {
-		t.Fatalf("Get after Set = %q, want the original value", got)
+	}
+	carrier := headerCarrier{headers: &headers}
+	carrier.Set("traceparent", "replaced")
+	if got := carrier.Get("traceparent"); got != "replaced" {
+		t.Fatalf("Get after Set = %q, want replaced", got)
 	}
 	if got := carrier.Get("missing"); got != "" {
-		t.Fatalf("Get(missing) = %q, want \"\"", got)
+		t.Fatalf("Get(missing) = %q, want empty", got)
 	}
 	keys := carrier.Keys()
 	if len(keys) != 2 || keys[0] != "traceparent" || keys[1] != "tracestate" {

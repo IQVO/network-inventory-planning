@@ -40,6 +40,7 @@ func NewServer(deps Deps) *mcp.Server {
 		},
 	)
 
+	server.AddReceivingMiddleware(toolSpans)
 	deps.registerTools(server)
 
 	return server

@@ -157,7 +157,8 @@ func (c *TransferFactConsumer) HandleMessage(ctx context.Context, value []byte) 
 func (c *TransferFactConsumer) HandleKafkaMessage(ctx context.Context, msg kafkago.Message) error {
 	e, err := cloudevents.Decode(msg.Value)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping non-CloudEvents fulfillment fact", "error", sanitizeErr(err))
+		markFailed(ctx, "skipping non-CloudEvents fulfillment fact")
+		c.Logger.WarnContext(ctx, "skipping non-CloudEvents fulfillment fact", "error", describeErr(err))
 		return nil
 	}
 
@@ -176,6 +177,7 @@ func (c *TransferFactConsumer) HandleKafkaMessage(ctx context.Context, msg kafka
 func (c *TransferFactConsumer) handlePicked(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data transferFactData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the TransferPicked payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed TransferPicked payload %s: %w", e.ID(), err))
 	}
@@ -199,6 +201,7 @@ func (c *TransferFactConsumer) handlePicked(ctx context.Context, msg kafkago.Mes
 func (c *TransferFactConsumer) handleDispatched(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data transferFactData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the TransferDispatched payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed TransferDispatched payload %s: %w", e.ID(), err))
 	}
@@ -214,6 +217,7 @@ func (c *TransferFactConsumer) handleDispatched(ctx context.Context, msg kafkago
 func (c *TransferFactConsumer) handleArrival(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data transferFactData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the TransferArrived payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed TransferArrived payload %s: %w", e.ID(), err))
 	}
@@ -249,7 +253,7 @@ func (c *TransferFactConsumer) apply(ctx context.Context, msg kafkago.Message, e
 				return c.dlq().send(ctx, msg, fmt.Errorf("%s %s refused: %w", what, e.ID(), err))
 			}
 			if usecases.IsDeterministicFact(err) {
-				c.Logger.WarnContext(ctx, "skipping deterministic "+what+" failure (unknown or out-of-order transfer_ref)", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()), "transfer_ref", sanitizeLog(string(id)))
+				c.Logger.WarnContext(ctx, "skipping deterministic "+what+" failure (unknown or out-of-order transfer_ref)", "error", describeErr(err), "event_id", sanitizeLog(e.ID()), "transfer_ref", sanitizeLog(string(id)))
 				return nil
 			}
 			return fmt.Errorf("apply %s: %w", what, err)

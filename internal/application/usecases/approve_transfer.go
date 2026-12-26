@@ -72,6 +72,8 @@ type ApproveTransfer struct {
 	Release WorkReleaseConfig
 	// Now supplies the approval clock (never time.Now directly).
 	Now func() time.Time
+	// Metrics counts each attempt; nil counts nothing.
+	Metrics ports.ApprovalMetrics
 }
 
 // defaultApprovalExpiry is how long an approved-but-unallocated transfer
@@ -87,6 +89,41 @@ const defaultApprovalExpiry = 24 * time.Hour
 //   - ErrIdempotencyConflict → 409;
 //   - replay of the SAME key+payload → 200 with Replayed: true.
 func (u ApproveTransfer) Execute(ctx context.Context, in ApproveTransferInput) (ApproveTransferResult, error) {
+	result, err := u.approve(ctx, in)
+	if u.Metrics != nil {
+		outcome, reason := approvalOutcome(result, err)
+		u.Metrics.TransferApproval(ctx, outcome, reason)
+	}
+	return result, err
+}
+
+// approvalOutcome classifies an attempt into the counter's closed sets.
+func approvalOutcome(result ApproveTransferResult, err error) (outcome, reason string) {
+	if err == nil {
+		if result.Replayed {
+			return "replayed", "none"
+		}
+		return "approved", "none"
+	}
+	for _, c := range []struct {
+		target error
+		reason string
+	}{
+		{ErrIdempotencyConflict, "idempotency_conflict"},
+		{ErrWorkReleaseNotConfigured, "not_configured"},
+		{transfer.ErrBelowOneCase, "below_one_case"},
+		{ErrInvalidApproval, "invalid_request"},
+		{transfer.ErrFactsIncomplete, "facts_incomplete"},
+		{transfer.ErrProposalExpired, "proposal_expired"},
+	} {
+		if errors.Is(err, c.target) {
+			return "rejected", c.reason
+		}
+	}
+	return "failed", "unavailable"
+}
+
+func (u ApproveTransfer) approve(ctx context.Context, in ApproveTransferInput) (ApproveTransferResult, error) {
 	if err := u.validate(in); err != nil {
 		return ApproveTransferResult{}, err
 	}

@@ -135,7 +135,7 @@ func TestHexagonalArchitecture(t *testing.T) {
 		rule := &configuration.DependenciesRule{
 			Package: "**.internal.adapters.outbound.analyticsstore.**",
 			ShouldOnlyDependsOn: &configuration.Dependencies{
-				Internal: []string{"**.internal.analytics.**", "**.internal.adapters.outbound.analyticsstore.**"},
+				Internal: []string{"**.internal.analytics.**", "**.internal.adapters.outbound.analyticsstore.**", "**.internal.adapters.outbound.pgtrace"},
 			},
 		}
 

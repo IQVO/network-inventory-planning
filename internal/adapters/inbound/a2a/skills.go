@@ -68,18 +68,24 @@ type findStuckArgs struct {
 // Message. It is the whole executor body: this is a message-only agent, so a
 // skill run is exactly one request mapped to one answer (ADR-0020).
 func answer(ctx context.Context, deps Deps, ec *a2asrv.ExecutorContext) a2a.Event {
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill unknown")
+	defer span.End()
+
 	req, problem := parseSkillRequest(ec)
 	if problem != nil {
+		span.SetStatus(codes.Error, problem.Title)
 		return reply(ec, envelope{Skill: "", Problem: problem}, problem.summary())
 	}
 
-	ctx, span := otel.Tracer(tracerName).Start(ctx, "a2a.skill "+req.Skill)
-	defer span.End()
-	span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	// The skill id is client-chosen: only known ids reach the span.
+	if req.Skill == skillTransferStatus || req.Skill == skillFindStuckTransfers {
+		span.SetName("a2a.skill " + req.Skill)
+		span.SetAttributes(attribute.String("a2a.skill", req.Skill))
+	}
 
 	dto, problem := run(ctx, deps, req)
 	if problem != nil {
-		span.SetStatus(codes.Error, problem.Detail)
+		span.SetStatus(codes.Error, problem.Title)
 		return reply(ec, envelope{Skill: req.Skill, Problem: problem}, problem.summary())
 	}
 	return reply(ec, envelope{Skill: req.Skill, Data: dto}, dto.Summary())
@@ -181,7 +187,7 @@ func (d Deps) transferStatus(ctx context.Context, rawArgs json.RawMessage) (tran
 	}
 	t, err := d.GetTransfer.Execute(ctx, args.TransferID)
 	if err != nil {
-		return transferStatus{}, problemFromUseCase(err)
+		return transferStatus{}, problemFromUseCase(ctx, err)
 	}
 	return toTransferStatus(t), nil
 }
@@ -226,7 +232,7 @@ func (d Deps) findStuckTransfers(ctx context.Context, rawArgs json.RawMessage) (
 		Limit:     limit,
 	})
 	if err != nil {
-		return stuckTransfers{}, problemFromUseCase(err)
+		return stuckTransfers{}, problemFromUseCase(ctx, err)
 	}
 	return toStuckTransfers(page, args.OlderThanMinutes, strings.ToUpper(strings.TrimSpace(args.State)), limit), nil
 }
@@ -238,14 +244,14 @@ func (d Deps) findStuckTransfers(ctx context.Context, rawArgs json.RawMessage) (
 // infrastructure failure is logged, never echoed). Domain rejections are
 // EXPECTED business outcomes and are answered as RFC 7807-shaped problems, so
 // the calling agent always receives a structured, machine-readable result.
-func problemFromUseCase(err error) *problem {
+func problemFromUseCase(ctx context.Context, err error) *problem {
 	switch {
 	case errors.Is(err, usecases.ErrInvalidTransferQuery):
 		return &problem{Type: problemTypeBase + "invalid-query", Title: "Invalid query", Detail: err.Error(), Status: 400}
 	case errors.Is(err, transfer.ErrTransferNotFound):
 		return &problem{Type: problemTypeBase + "transfer-not-found", Title: "Transfer not found", Detail: err.Error(), Status: 404}
 	default:
-		slog.Error("a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
 		return &problem{Type: problemTypeBase + "read-side-unavailable", Title: "Transfer read side is unavailable", Detail: "the transfer store could not be read", Status: 503}
 	}
 }

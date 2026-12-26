@@ -56,7 +56,7 @@ func NewSiteSkuDemand(sourceOrderID string, lineNo int, site, sku string, demand
 		return SiteSkuDemand{}, fmt.Errorf("site sku demand %s/%d: ACTIVE demand must carry positive units", sourceOrderID, lineNo)
 	}
 	if state != DemandActive && state != DemandRemoved {
-		return SiteSkuDemand{}, fmt.Errorf("site sku demand %s/%d: unknown state %q", sourceOrderID, lineNo, state)
+		return SiteSkuDemand{}, fmt.Errorf("site sku demand %s/%d: unknown state", sourceOrderID, lineNo)
 	}
 	if strings.TrimSpace(assignmentVersion) == "" {
 		return SiteSkuDemand{}, fmt.Errorf("site sku demand %s/%d: assignment version is required", sourceOrderID, lineNo)

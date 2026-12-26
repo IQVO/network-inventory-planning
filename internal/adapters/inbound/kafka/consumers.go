@@ -89,7 +89,8 @@ func (c *SiteCapabilityConsumer) Run(ctx context.Context) error {
 func (c *SiteCapabilityConsumer) HandleMessage(ctx context.Context, value []byte) error {
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping non-CloudEvents facility message", "error", sanitizeErr(err))
+		markFailed(ctx, "skipping non-CloudEvents facility message")
+		c.Logger.WarnContext(ctx, "skipping non-CloudEvents facility message", "error", describeErr(err))
 		return nil
 	}
 	if e.Type() != typeSiteCapabilityChanged {
@@ -98,14 +99,17 @@ func (c *SiteCapabilityConsumer) HandleMessage(ctx context.Context, value []byte
 
 	var data siteCapabilityChangedData
 	if err := e.DataAs(&data); err != nil {
-		c.Logger.WarnContext(ctx, "skipping malformed SiteCapabilityChanged payload", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		err = dataError(e.Data(), &data)
+		markFailed(ctx, "skipping malformed SiteCapabilityChanged payload")
+		c.Logger.WarnContext(ctx, "skipping malformed SiteCapabilityChanged payload", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 
 	occurredAt := e.Time().UTC()
 	capability, err := planning.NewSiteCapability(data.SiteCode, data.TransferOriginEnabled, data.TransferDestinationEnabled, data.CapabilityRevision, occurredAt)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping SiteCapabilityChanged that failed domain validation", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		markFailed(ctx, "skipping SiteCapabilityChanged that failed domain validation")
+		c.Logger.WarnContext(ctx, "skipping SiteCapabilityChanged that failed domain validation", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 
@@ -204,7 +208,8 @@ func (c *SiteSkuDemandConsumer) Run(ctx context.Context) error {
 func (c *SiteSkuDemandConsumer) HandleMessage(ctx context.Context, value []byte) error {
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping non-CloudEvents order message", "error", sanitizeErr(err))
+		markFailed(ctx, "skipping non-CloudEvents order message")
+		c.Logger.WarnContext(ctx, "skipping non-CloudEvents order message", "error", describeErr(err))
 		return nil
 	}
 	if e.Type() != typeSiteSkuDemandChanged {
@@ -213,19 +218,23 @@ func (c *SiteSkuDemandConsumer) HandleMessage(ctx context.Context, value []byte)
 
 	var data siteSkuDemandChangedData
 	if err := e.DataAs(&data); err != nil {
-		c.Logger.WarnContext(ctx, "skipping malformed SiteSkuDemandChanged payload", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		err = dataError(e.Data(), &data)
+		markFailed(ctx, "skipping malformed SiteSkuDemandChanged payload")
+		c.Logger.WarnContext(ctx, "skipping malformed SiteSkuDemandChanged payload", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 	dueAt, err := time.Parse(time.RFC3339, data.DueAt)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping SiteSkuDemandChanged with unparsable due_at", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		markFailed(ctx, "skipping SiteSkuDemandChanged with unparsable due_at")
+		c.Logger.WarnContext(ctx, "skipping SiteSkuDemandChanged with unparsable due_at", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 
 	occurredAt := e.Time().UTC()
 	demand, err := planning.NewSiteSkuDemand(data.SourceOrderID, data.LineNo, data.SiteID, data.SKU, data.DemandedUnits, dueAt, planning.DemandState(data.State), data.AssignmentVersion)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping SiteSkuDemandChanged that failed domain validation", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		markFailed(ctx, "skipping SiteSkuDemandChanged that failed domain validation")
+		c.Logger.WarnContext(ctx, "skipping SiteSkuDemandChanged that failed domain validation", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 	demand.AsOf = occurredAt

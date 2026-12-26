@@ -39,6 +39,7 @@ the `Status:` line of each ADR body.
 | [0024](./0024-every-problem-type-has-a-replay-class.md) | Every problem type has a replay class (FINAL, OUTCOME, RETRYABLE) declared on its catalogue entry; a RETRYABLE refusal is not stored — the key is released and a retry executes (fleet rule; refines 0021's stored-4xx behaviour) | Accepted |
 | [0025](./0025-agent-authority-levels.md) | Agent authority levels on every MCP tool and A2A skill (AS-1): all four MCP tools (`com.warehouse/authority` `_meta`) and both A2A skills (`authority:L1` tag) are L1 | Accepted |
 | [0026](./0026-withheld-dispatch-is-released-later.md) | A dispatch demand withheld at pick time (dispatch leg unconfigured) is recorded on the transfer and released by a bounded sweep once the leg is configured | Accepted |
+| [0027](./0027-fleet-observability-standard-v2.md) | Fleet observability standard v2: trace ids in logs; database, Kafka, MCP and A2A spans; a transfer-approval counter; payload-free error text | Accepted |
 
 ## Where each decision shows up in the code
 

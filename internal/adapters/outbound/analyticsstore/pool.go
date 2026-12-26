@@ -9,8 +9,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/exaring/otelpgx"
+
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/pgtrace"
 )
 
 const (
@@ -57,5 +61,14 @@ func newPool(ctx context.Context, databaseURL string, maxConns int32, statementT
 		_, err := conn.Exec(ctx, fmt.Sprintf("SET statement_timeout = '%s'", statementTimeout))
 		return err
 	}
-	return pgxpool.NewWithConfig(ctx, cfg)
+	cfg.ConnConfig.Tracer = pgtrace.New()
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	if err := otelpgx.RecordStats(pool); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return pool, nil
 }

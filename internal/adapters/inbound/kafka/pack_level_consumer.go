@@ -125,7 +125,8 @@ func (c *PackLevelConsumer) HandleMessage(ctx context.Context, value []byte) err
 func (c *PackLevelConsumer) HandleKafkaMessage(ctx context.Context, msg kafkago.Message) error {
 	e, err := cloudevents.Decode(msg.Value)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping non-CloudEvents product-master message", "error", sanitizeErr(err))
+		markFailed(ctx, "skipping non-CloudEvents product-master message")
+		c.Logger.WarnContext(ctx, "skipping non-CloudEvents product-master message", "error", describeErr(err))
 		return nil
 	}
 	switch e.Type() {
@@ -141,13 +142,14 @@ func (c *PackLevelConsumer) HandleKafkaMessage(ctx context.Context, msg kafkago.
 func (c *PackLevelConsumer) handleDeclared(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data packLevelDeclaredData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the ProductPackLevelDeclared payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed ProductPackLevelDeclared payload %s: %w", e.ID(), err))
 	}
 	effectiveFrom, err := time.Parse(time.RFC3339, data.EffectiveFrom)
 	if err != nil {
 		//dlq:deterministic time.Parse of the payload's effective_from string (pure, no ctx, no I/O): the same bytes always fail
-		return c.dlq().send(ctx, msg, fmt.Errorf("ProductPackLevelDeclared %s: unparsable effective_from: %w", e.ID(), err))
+		return c.dlq().send(ctx, msg, fmt.Errorf("ProductPackLevelDeclared %s: unparsable effective_from", e.ID()))
 	}
 	change := usecases.PackLevelDeclaredChange{
 		SKU: data.SKU, Level: data.Level, GTIN: data.GTIN, UnitsPerPack: data.UnitsPerPack,
@@ -161,13 +163,14 @@ func (c *PackLevelConsumer) handleDeclared(ctx context.Context, msg kafkago.Mess
 func (c *PackLevelConsumer) handleRetired(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data packLevelRetiredData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the ProductPackLevelRetired payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed ProductPackLevelRetired payload %s: %w", e.ID(), err))
 	}
 	effectiveTo, err := time.Parse(time.RFC3339, data.EffectiveTo)
 	if err != nil {
 		//dlq:deterministic time.Parse of the payload's effective_to string (pure, no ctx, no I/O): the same bytes always fail
-		return c.dlq().send(ctx, msg, fmt.Errorf("ProductPackLevelRetired %s: unparsable effective_to: %w", e.ID(), err))
+		return c.dlq().send(ctx, msg, fmt.Errorf("ProductPackLevelRetired %s: unparsable effective_to", e.ID()))
 	}
 	change := usecases.PackLevelRetiredChange{
 		SKU: data.SKU, Level: data.Level, GTIN: data.GTIN, EffectiveTo: effectiveTo, Version: data.Version,

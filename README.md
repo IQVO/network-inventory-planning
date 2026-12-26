@@ -230,19 +230,11 @@ curl "http://localhost:8092/reports/freshness"
 
 ## Observability
 
-Only the API binary sets up OpenTelemetry ([ADR 0012](docs/docs/adr/0012-otlp-telemetry-export.md)): it pushes traces and
-metrics over OTLP/gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (default
-`localhost:4317`; export never blocks, and there is no `/metrics` scrape
-endpoint). Resource attributes: `service.name`
-(`OTEL_SERVICE_NAME`, default `network-inventory-planning`),
-`service.version` (`SERVICE_VERSION`, default `dev`) and
-`deployment.environment.name` (`ENVIRONMENT`, default `local`). It defines
-**no custom instruments**: `http.server.request.duration` and the
-request/response body-size histograms from `otelhttp`, plus the Go runtime
-metrics. The API logs with `slog` (text to stderr; `LOG_LEVEL` sets the
-level); `mcp`, `nip-projector` and `nip-reports` do not initialise OpenTelemetry
-and emit structured logs only. Full instrument tables and suggested alerts:
-the [Observability](docs/docs/operations/observability.md) page.
+Every binary sets up OpenTelemetry (ADR 0012, ADR 0027): traces and metrics go
+over OTLP/gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (default `localhost:4317`;
+export never blocks, there is no `/metrics` endpoint), and logs are JSON on
+stdout with trace ids. Details: the
+[Observability](docs/docs/operations/observability.md) page.
 
 ## API
 

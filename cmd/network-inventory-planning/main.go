@@ -13,11 +13,12 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	httpadapter "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/http"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/postgres"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/telemetry"
 	"github.com/claudioed/network-inventory-planning/internal/application/usecases"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Environment of the Phase-1 read-model side. Each consumer group has NO
@@ -85,11 +86,10 @@ func logLevel(raw string) slog.Level {
 }
 
 func run() error {
-	// LOG_LEVEL sets the default logger's level (debug, info, warn/warning,
-	// error), like the fleet's other binaries; the handler stays the
-	// default one.
-	slog.SetLogLoggerLevel(logLevel(os.Getenv("LOG_LEVEL")))
-	logger := slog.Default()
+	// JSON on stdout with trace_id/span_id; LOG_LEVEL sets the level.
+	logger := slog.New(telemetry.WithTraceContext(slog.NewJSONHandler(os.Stdout,
+		&slog.HandlerOptions{Level: logLevel(os.Getenv("LOG_LEVEL"))})))
+	slog.SetDefault(logger)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -100,7 +100,7 @@ func run() error {
 	// dropped telemetry, not a service that will not start. This MUST run
 	// before handler.Routes(): otelhttp binds the global MeterProvider when
 	// the handler is built.
-	otelShutdown, err := telemetry.Setup(ctx, httpadapter.DefaultServiceName, getenv("SERVICE_VERSION", "dev"),
+	otelShutdown, err := telemetry.Setup(ctx, getenv("OTEL_SERVICE_NAME", httpadapter.DefaultServiceName), getenv("SERVICE_VERSION", "dev"),
 		getenv("OTEL_EXPORTER_OTLP_ENDPOINT", telemetry.DefaultOTLPEndpoint))
 	if err != nil {
 		return fmt.Errorf("telemetry setup: %w", err)

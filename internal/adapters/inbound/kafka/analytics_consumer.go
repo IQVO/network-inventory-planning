@@ -163,7 +163,7 @@ func (c *AnalyticsConsumer) handle(ctx context.Context, msg kafkago.Message) err
 func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 	var d sagaData
 	if err := evt.DataAs(&d); err != nil {
-		return report.Event{}, fmt.Errorf("decode %s data: %w", kind, err)
+		return report.Event{}, fmt.Errorf("decode %s data: %w", kind, dataError(evt.Data(), &d))
 	}
 	if evt.Time().IsZero() {
 		return report.Event{}, fmt.Errorf("%s %s: time is required", kind, evt.ID())
@@ -187,7 +187,7 @@ func toEvent(kind report.Kind, evt ce.Event) (report.Event, error) {
 func fillAdvanced(e *report.Event, d sagaData, subject string) error {
 	switch {
 	case d.TransferID == "" || d.TransferID != subject:
-		return fmt.Errorf("transfer_id %q does not match subject %q", d.TransferID, subject)
+		return errors.New("transfer_id does not match subject")
 	case d.To == "":
 		return errors.New("to is required")
 	case d.AgeSeconds == nil || *d.AgeSeconds < 0:
@@ -200,7 +200,7 @@ func fillAdvanced(e *report.Event, d sagaData, subject string) error {
 func fillStuck(e *report.Event, d sagaData, subject string) error {
 	switch {
 	case d.TransferID == "" || d.TransferID != subject:
-		return fmt.Errorf("transfer_id %q does not match subject %q", d.TransferID, subject)
+		return errors.New("transfer_id does not match subject")
 	case d.State == "":
 		return errors.New("state is required")
 	case d.AgeSeconds == nil || *d.AgeSeconds < 0:
@@ -218,7 +218,7 @@ func fillStuck(e *report.Event, d sagaData, subject string) error {
 func fillRun(e *report.Event, d sagaData, subject string) error {
 	switch {
 	case d.RunID == "" || d.RunID != subject:
-		return fmt.Errorf("run_id %q does not match subject %q", d.RunID, subject)
+		return errors.New("run_id does not match subject")
 	case d.ProposalCount == nil || *d.ProposalCount < 0:
 		return errors.New("proposal_count is required and must not be negative")
 	case d.RejectedCount == nil || *d.RejectedCount < 0:
@@ -244,7 +244,7 @@ func (c *AnalyticsConsumer) skipped(ctx context.Context, msg kafkago.Message, ca
 	}
 	if emit, suppressed := c.skips.allow(); emit {
 		defaultLogger(c.Logger).WarnContext(ctx, "analytics: skipping message that is not a CloudEvents 1.0 event (further skips are counted, not logged, until the next interval)",
-			"error", sanitizeErr(cause), "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset, "suppressed_since_last_warning", suppressed)
+			"error", describeErr(cause), "topic", msg.Topic, "partition", msg.Partition, "offset", msg.Offset, "suppressed_since_last_warning", suppressed)
 	}
 }
 
@@ -253,12 +253,13 @@ func (c *AnalyticsConsumer) skipped(ctx context.Context, msg kafkago.Message, ca
 // is returned (transient: the loop retries the message) so a poison message
 // is never lost.
 func (c *AnalyticsConsumer) deadLetter(ctx context.Context, msg kafkago.Message, cause error) error {
+	markFailed(ctx, "dead-lettered: "+describeErr(cause))
 	defaultLogger(c.Logger).ErrorContext(ctx, "analytics: dead-lettering a message that can never be projected",
-		"error", sanitizeErr(cause), "dlq_topic", c.DLQTopic, "partition", msg.Partition, "offset", msg.Offset)
+		"error", describeErr(cause), "dlq_topic", c.DLQTopic, "partition", msg.Partition, "offset", msg.Offset)
 	headers := append([]kafkago.Header{}, msg.Headers...)
 	headers = append(headers,
 		kafkago.Header{Key: "x-dlq-source-topic", Value: []byte(msg.Topic)},
-		kafkago.Header{Key: "x-dlq-error", Value: []byte(cause.Error())},
+		kafkago.Header{Key: "x-dlq-error", Value: []byte(describeErr(cause))},
 		kafkago.Header{Key: "x-dlq-failed-at", Value: []byte(time.Now().UTC().Format(time.RFC3339))},
 	)
 	if err := writeDLQ(ctx, c.DLQ, kafkago.Message{Key: msg.Key, Value: msg.Value, Headers: headers}); err != nil {
@@ -320,7 +321,7 @@ const (
 func writeDLQ(ctx context.Context, w DeadLetterWriter, msg kafkago.Message) error {
 	var err error
 	for attempt := 0; attempt < dlqTopicReadyAttempts; attempt++ {
-		if err = w.WriteMessages(ctx, msg); err == nil || !isTopicNotReady(err) {
+		if err = publishDeadLetter(ctx, w, msg); err == nil || !isTopicNotReady(err) {
 			return err
 		}
 		select {

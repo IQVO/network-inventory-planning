@@ -43,6 +43,7 @@ spec:
               containerPort: 8091
               protocol: TCP
           env:
+            {{- include "network-inventory-planning.otelEnv" (dict "root" . "component" "projector") | nindent 12 }}
             # Env contract verified against cmd/nip-projector/main.go. The
             # projector writes ONLY the analytical database: it is never given
             # the OLTP DATABASE_URL.

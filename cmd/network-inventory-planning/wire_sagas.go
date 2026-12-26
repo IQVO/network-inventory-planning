@@ -8,11 +8,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	inboundkafka "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/kafka"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/postgres"
+	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/telemetry"
 	"github.com/claudioed/network-inventory-planning/internal/application/ports"
 	"github.com/claudioed/network-inventory-planning/internal/application/usecases"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // defaultCPTOffset is the release CPT horizon used when a leg's
@@ -118,7 +120,12 @@ func wireSagas(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, max
 	// never emit the allocation command or the pick demand. Unconfigured
 	// means the endpoint answers 503 (fail-closed), exactly like Simulate.
 	if outboxPublisher != nil {
+		metrics, err := telemetry.NewApprovalMetrics()
+		if err != nil {
+			return out, fmt.Errorf("approval metrics: %w", err)
+		}
 		approve := &usecases.ApproveTransfer{
+			Metrics:      metrics,
 			Transfers:    transfers,
 			Events:       outboxPublisher,
 			Snapshot:     snapshots,

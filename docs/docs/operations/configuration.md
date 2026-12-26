@@ -118,7 +118,8 @@ The reports pool opens every connection with
 | `frontend.enabled` | `false` | Renders the `nip_mfe` console remote (nginx) Deployment and Service. |
 | `autoscaling.enabled`, `analytics.projector.autoscaling.enabled`, `analytics.reports.autoscaling.enabled` | `false` | HPAs (max 3, 2 and 3 replicas). |
 | `ingress.enabled` / `gatewayApi.enabled` | `false` | Edge routing of the REST API, switched on by warehouse-infra. |
-| `otel.enabled` | `true` | Renders `OTEL_EXPORTER_OTLP_ENDPOINT`. |
+| `otel.enabled` | `true` | Renders `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_SERVICE_NAME` on every Go component. |
+| `otel.serviceName` | `""` | `OTEL_SERVICE_NAME` base (default `network-inventory-planning`); non-API components append their suffix. |
 
 See the [Runbook](./runbook.md) for what each Deployment runs and how it is
 probed.

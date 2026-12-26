@@ -125,7 +125,7 @@ func (d Deps) getTransfer(ctx context.Context, in getTransferInput) (getTransfer
 	}
 	t, err := d.GetTransfer.Execute(ctx, in.TransferID)
 	if err != nil {
-		return getTransferOutput{}, mapError(err)
+		return getTransferOutput{}, mapError(ctx, err)
 	}
 	audit := t.Audit()
 	entries := make([]auditView, 0, len(audit))
@@ -151,7 +151,7 @@ func (d Deps) listTransfers(ctx context.Context, in listTransfersInput) (transfe
 	}
 	page, err := d.ListTransfers.Execute(ctx, usecases.ListTransfersInput{State: in.State, Site: in.Site, Limit: in.Limit})
 	if err != nil {
-		return transferPageOutput{}, mapError(err)
+		return transferPageOutput{}, mapError(ctx, err)
 	}
 	return transferPageOutput{Transfers: toTransferViews(page.Items), Total: page.Total}, nil
 }
@@ -170,7 +170,7 @@ func (d Deps) findStuckTransfers(ctx context.Context, in findStuckInput) (transf
 	}
 	olderThan, err := usecases.StuckThresholdFromMinutes(in.OlderThanMinutes)
 	if err != nil {
-		return transferPageOutput{}, mapError(err)
+		return transferPageOutput{}, mapError(ctx, err)
 	}
 	page, err := d.FindStuckTransfers.Execute(ctx, usecases.FindStuckInput{
 		OlderThan: olderThan,
@@ -178,7 +178,7 @@ func (d Deps) findStuckTransfers(ctx context.Context, in findStuckInput) (transf
 		Limit:     in.Limit,
 	})
 	if err != nil {
-		return transferPageOutput{}, mapError(err)
+		return transferPageOutput{}, mapError(ctx, err)
 	}
 	return transferPageOutput{Transfers: toTransferViews(page.Items), Total: page.Total}, nil
 }

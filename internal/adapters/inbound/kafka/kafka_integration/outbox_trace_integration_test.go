@@ -12,6 +12,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -169,8 +170,8 @@ func TestOutboxTrace_TraceparentCrossesTheOutboxToKafka(t *testing.T) {
 
 	msg := readByKey(t, ctx, brokers, topic, transferID)
 	got, ok := headerValue(msg.Headers, "traceparent")
-	if !ok || got != wantTraceparent {
-		t.Fatalf("Kafka traceparent = %q (present=%v), want %q", got, ok, wantTraceparent)
+	if !ok || got == wantTraceparent || !strings.HasPrefix(got, "00-"+want.TraceID().String()+"-") {
+		t.Fatalf("Kafka traceparent = %q (present=%v), want the producer span in the trace of %q", got, ok, wantTraceparent)
 	}
 	if ct, _ := headerValue(msg.Headers, "content-type"); ct == "" {
 		t.Fatalf("content-type header lost on the outbox path: %+v", msg.Headers)
@@ -178,8 +179,8 @@ func TestOutboxTrace_TraceparentCrossesTheOutboxToKafka(t *testing.T) {
 
 	consumerCtx := otel.GetTextMapPropagator().Extract(context.Background(), kafkaHeaderCarrier(msg.Headers))
 	parent := trace.SpanContextFromContext(consumerCtx)
-	if parent.TraceID() != want.TraceID() || parent.SpanID() != want.SpanID() || !parent.IsRemote() {
-		t.Fatalf("consumer would parent on %s/%s (remote=%v), want the request span %s/%s",
+	if parent.TraceID() != want.TraceID() || parent.SpanID() == want.SpanID() || !parent.IsRemote() {
+		t.Fatalf("consumer would parent on %s/%s (remote=%v), want a child of the request span %s/%s",
 			parent.TraceID(), parent.SpanID(), parent.IsRemote(), want.TraceID(), want.SpanID())
 	}
 }
@@ -215,13 +216,14 @@ func TestOutboxTrace_RowWithoutTraceHeadersRelaysUnchanged(t *testing.T) {
 	if string(msg.Value) != `{}` {
 		t.Fatalf("row relayed changed: value=%q", msg.Value)
 	}
-	if len(msg.Headers) != 0 {
-		t.Fatalf("a row without stored headers must relay with none, got %+v", msg.Headers)
+	// The only header added is the relay's own producer span (ADR 0027).
+	if _, ok := headerValue(msg.Headers, "traceparent"); !ok || len(msg.Headers) != 1 {
+		t.Fatalf("a row without stored headers must relay with the producer traceparent only, got %+v", msg.Headers)
 	}
 }
 
 // kafkaHeaderCarrier adapts kafka-go headers to the OTel text-map carrier,
-// as the inbound consumers do (readOnlyHeaderCarrier in
+// as the inbound consumers do (headerCarrier in
 // internal/adapters/inbound/kafka).
 type kafkaHeaderCarrier []kafkago.Header
 

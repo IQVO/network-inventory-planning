@@ -118,6 +118,9 @@ environment: "local"
 otel:
   enabled: true
   endpoint: "otel-collector.observability.svc.cluster.local:4317"
+  # OTEL_SERVICE_NAME of the api; other components append -mcp, -a2a,
+  # -projector or -reports. Empty means network-inventory-planning.
+  serviceName: ""
 
 config:
   httpAddr: ":8080"
