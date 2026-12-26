@@ -175,6 +175,7 @@ rebalance; when it is set, `PACK_LEVEL_CONSUMER_GROUP` is required with it
 | `TRANSFER_PICK_CPT_OFFSET` | `2h` | CPT horizon of the pick demand |
 | `TRANSFER_DISPATCH_PATH_ID` | *(unset = no dispatch demand)* | Path id of the dispatch-leg demand; a `TransferPicked` fact still moves the transfer to `PICKED` |
 | `TRANSFER_DISPATCH_CPT_OFFSET` | `3h` | CPT horizon of the dispatch demand |
+| `NIP_POLICY_PROPOSALS_ENABLED` | `false` | Computed safety/target stock proposals (`/v1/policy-proposal-runs`, ADR 0028); off answers 503 `policy-proposals-disabled` |
 | `DISPATCH_RELEASE_SWEEP_INTERVAL` | `1m` | Withheld-dispatch release sweep tick (ADR 0026): releases the dispatch demands owed by transfers picked while the dispatch leg was unset; `0` disables |
 | `NIP_HEALTH_CHECK_INTERVAL` | `5m` | Saga-health (stuck transfer) check tick (ADR 0007); `0` disables |
 | `NIP_STUCK_THRESHOLDS` | `ALLOCATING=1h,RELEASING=1h,PICKED=24h,IN_TRANSIT=72h` (other non-terminal states 24h) | `STATE=DURATION` overrides merged over the defaults |
@@ -230,19 +231,11 @@ curl "http://localhost:8092/reports/freshness"
 
 ## Observability
 
-Only the API binary sets up OpenTelemetry ([ADR 0012](docs/docs/adr/0012-otlp-telemetry-export.md)): it pushes traces and
-metrics over OTLP/gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (default
-`localhost:4317`; export never blocks, and there is no `/metrics` scrape
-endpoint). Resource attributes: `service.name`
-(`OTEL_SERVICE_NAME`, default `network-inventory-planning`),
-`service.version` (`SERVICE_VERSION`, default `dev`) and
-`deployment.environment.name` (`ENVIRONMENT`, default `local`). It defines
-**no custom instruments**: `http.server.request.duration` and the
-request/response body-size histograms from `otelhttp`, plus the Go runtime
-metrics. The API logs with `slog` (text to stderr; `LOG_LEVEL` sets the
-level); `mcp`, `nip-projector` and `nip-reports` do not initialise OpenTelemetry
-and emit structured logs only. Full instrument tables and suggested alerts:
-the [Observability](docs/docs/operations/observability.md) page.
+Every binary sets up OpenTelemetry (ADR 0012, ADR 0027): traces and metrics go
+over OTLP/gRPC to `OTEL_EXPORTER_OTLP_ENDPOINT` (default `localhost:4317`;
+export never blocks, there is no `/metrics` endpoint), and logs are JSON on
+stdout with trace ids. Details: the
+[Observability](docs/docs/operations/observability.md) page.
 
 ## API
 

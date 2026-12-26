@@ -59,6 +59,7 @@ type transferStockStowedData struct {
 func (c *TransferReplyConsumer) handleReceiptStaged(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data transferReceiptStagedData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the TransferReceiptStaged payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed TransferReceiptStaged payload %s: %w", e.ID(), err))
 	}
@@ -78,6 +79,7 @@ func (c *TransferReplyConsumer) handleReceiptStaged(ctx context.Context, msg kaf
 func (c *TransferReplyConsumer) handleStowed(ctx context.Context, msg kafkago.Message, e ce.Event) error {
 	var data transferStockStowedData
 	if err := e.DataAs(&data); err != nil {
+		err = dataError(e.Data(), &data)
 		//dlq:deterministic e.DataAs decode failure of the TransferStockStowed payload bytes (pure JSON unmarshal, no ctx, no I/O): the same bytes always fail, cancellation cannot produce it
 		return c.dlq().send(ctx, msg, fmt.Errorf("malformed TransferStockStowed payload %s: %w", e.ID(), err))
 	}

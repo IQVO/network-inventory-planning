@@ -8,11 +8,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/postgres"
 	"github.com/claudioed/network-inventory-planning/internal/application/ports"
 	"github.com/claudioed/network-inventory-planning/internal/application/usecases"
 	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // optionalIntervalFromEnv parses an interval env var. Unset means def;
@@ -46,7 +49,7 @@ func optionalIntervalFromEnv(name string, def time.Duration) (d time.Duration, o
 func wireHealthTicker(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, events ports.TransferEventPublisher, out *sagaWiring) {
 	interval, ok, err := optionalIntervalFromEnv(envHealthInterval, defaultHealthInterval)
 	if err != nil {
-		logger.Error("invalid health check interval; check disabled", "error", err)
+		logger.Error("invalid health check interval; check disabled", "error", errdesc.Safe(err))
 		return
 	}
 	if !ok {
@@ -60,7 +63,7 @@ func wireHealthTicker(ctx context.Context, logger *slog.Logger, pool *pgxpool.Po
 	}
 	thresholds, err := transfer.ParseStuckThresholds(os.Getenv(envStuckThresholds))
 	if err != nil {
-		logger.Error("invalid stuck thresholds; check disabled", "error", err, "env", envStuckThresholds)
+		logger.Error("invalid stuck thresholds; check disabled", "error", errdesc.Safe(err), "env", envStuckThresholds)
 		return
 	}
 	check := usecases.CheckStuckTransfers{
@@ -127,7 +130,7 @@ func wireRebalanceTicker(
 ) {
 	interval, ok, err := optionalIntervalFromEnv(envRebalSchedule, 0)
 	if err != nil {
-		logger.Error("invalid rebalance schedule; scheduled runs disabled", "error", err)
+		logger.Error("invalid rebalance schedule; scheduled runs disabled", "error", errdesc.Safe(err))
 		return
 	}
 	if !ok {

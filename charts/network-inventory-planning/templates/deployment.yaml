@@ -79,14 +79,9 @@ spec:
               value: {{ .Values.config.outboxMaxAttempts | quote }}
             - name: DISPATCH_RELEASE_SWEEP_INTERVAL
               value: {{ .Values.config.dispatchReleaseSweepInterval | quote }}
-            - name: ENVIRONMENT
-              value: {{ .Values.environment | quote }}
-            - name: SERVICE_VERSION
-              value: {{ .Values.image.tag | default .Chart.AppVersion | quote }}
-            {{- if .Values.otel.enabled }}
-            - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: {{ .Values.otel.endpoint | quote }}
-            {{- end }}
+            - name: NIP_POLICY_PROPOSALS_ENABLED
+              value: {{ .Values.config.policyProposalsEnabled | quote }}
+            {{- include "network-inventory-planning.otelEnv" (dict "root" . "component" "") | nindent 12 }}
             {{- if or .Values.database.url .Values.database.existingSecret }}
             - name: DATABASE_URL
               valueFrom:

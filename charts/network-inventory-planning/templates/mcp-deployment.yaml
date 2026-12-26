@@ -52,6 +52,7 @@ spec:
               containerPort: {{ .Values.mcp.service.targetPort }}
               protocol: TCP
           env:
+            {{- include "network-inventory-planning.otelEnv" (dict "root" . "component" "mcp") | nindent 12 }}
             # Env contract verified against cmd/mcp/main.go: MCP_ADDR,
             # MIGRATIONS_PATH, LOG_LEVEL, PLANNING_MAX_STALENESS, DATABASE_URL
             # and (migration step only) MIGRATIONS_DATABASE_URL. cmd/mcp has no

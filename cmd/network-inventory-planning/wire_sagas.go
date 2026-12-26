@@ -8,11 +8,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	inboundkafka "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/kafka"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/postgres"
+	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/telemetry"
 	"github.com/claudioed/network-inventory-planning/internal/application/ports"
 	"github.com/claudioed/network-inventory-planning/internal/application/usecases"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // defaultCPTOffset is the release CPT horizon used when a leg's
@@ -44,12 +48,12 @@ func cptOffsetFromEnv(envName string, def time.Duration) (time.Duration, error) 
 func workReleaseConfigFromEnv(logger *slog.Logger) usecases.WorkReleaseConfig {
 	pickOffset, err := cptOffsetFromEnv(envPickCPTOffset, defaultPickCPTOffset)
 	if err != nil {
-		logger.Warn("invalid TRANSFER_PICK_CPT_OFFSET; using default", "error", err, "default", defaultPickCPTOffset)
+		logger.Warn("invalid TRANSFER_PICK_CPT_OFFSET; using default", "error", errdesc.Safe(err), "default", defaultPickCPTOffset)
 		pickOffset = defaultPickCPTOffset
 	}
 	dispatchOffset, err := cptOffsetFromEnv(envDispatchCPTOffs, defaultDispatchCPTOffs)
 	if err != nil {
-		logger.Warn("invalid TRANSFER_DISPATCH_CPT_OFFSET; using default", "error", err, "default", defaultDispatchCPTOffs)
+		logger.Warn("invalid TRANSFER_DISPATCH_CPT_OFFSET; using default", "error", errdesc.Safe(err), "default", defaultDispatchCPTOffs)
 		dispatchOffset = defaultDispatchCPTOffs
 	}
 	return usecases.WorkReleaseConfig{
@@ -118,7 +122,12 @@ func wireSagas(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, max
 	// never emit the allocation command or the pick demand. Unconfigured
 	// means the endpoint answers 503 (fail-closed), exactly like Simulate.
 	if outboxPublisher != nil {
+		metrics, err := telemetry.NewApprovalMetrics()
+		if err != nil {
+			return out, fmt.Errorf("approval metrics: %w", err)
+		}
 		approve := &usecases.ApproveTransfer{
+			Metrics:      metrics,
 			Transfers:    transfers,
 			Events:       outboxPublisher,
 			Snapshot:     snapshots,
@@ -130,7 +139,7 @@ func wireSagas(ctx context.Context, logger *slog.Logger, pool *pgxpool.Pool, max
 		}
 		if err := approve.Release.Validate(); err != nil {
 			logger.Warn("work release not configured; POST /v1/transfer-approvals answers 503 (no transfer may be approved without a releasable pick leg)",
-				"error", err, "enable_with", strings.Join([]string{envPickPathID, envPickCPTOffset}, ","))
+				"error", errdesc.Safe(err), "enable_with", strings.Join([]string{envPickPathID, envPickCPTOffset}, ","))
 		}
 		// Non-nil even when unconfigured: the endpoint answers the typed 503
 		// with the missing-variable detail.

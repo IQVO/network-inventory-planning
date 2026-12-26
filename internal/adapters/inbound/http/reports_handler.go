@@ -6,10 +6,9 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/adapters/httpobs"
+
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/riandyrn/otelchi"
-	otelchimetric "github.com/riandyrn/otelchi/metric"
 
 	"github.com/claudioed/network-inventory-planning/internal/analytics/report"
 )
@@ -109,27 +108,7 @@ const DefaultReportsServiceName = "network-inventory-planning-reports"
 // metric, the request logger, then panic recovery.
 func (s *ReportsServer) Routes() http.Handler {
 	r := chi.NewRouter()
-	metricCfg := otelchimetric.NewBaseConfig(DefaultReportsServiceName)
-
-	r.Use(middleware.RequestID)
-	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
-	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
-	// traces free of health-check noise.
-	r.Use(otelchi.Middleware(DefaultReportsServiceName, otelchi.WithChiRoutes(r),
-		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != healthzPath })))
-	requestDuration := otelchimetric.NewServerRequestDuration(metricCfg)
-	r.Use(func(next http.Handler) http.Handler {
-		instrumented := requestDuration(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			if req.URL.Path == healthzPath {
-				next.ServeHTTP(w, req)
-				return
-			}
-			instrumented.ServeHTTP(w, req)
-		})
-	})
-	r.Use(RequestLogger(slog.Default()))
-	r.Use(middleware.Recoverer)
+	httpobs.UseObservability(r, r, DefaultReportsServiceName, slog.Default())
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeReportJSON(w, map[string]string{"status": "ok"})

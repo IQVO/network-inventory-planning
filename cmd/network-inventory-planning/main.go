@@ -13,11 +13,14 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	httpadapter "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/http"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/postgres"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/telemetry"
 	"github.com/claudioed/network-inventory-planning/internal/application/usecases"
-	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // Environment of the Phase-1 read-model side. Each consumer group has NO
@@ -65,7 +68,7 @@ const defaultDispatchSweepInterval = time.Minute
 
 func main() {
 	if err := run(); err != nil {
-		log.Fatal(err)
+		log.Fatal(errdesc.Safe(err))
 	}
 }
 
@@ -85,11 +88,10 @@ func logLevel(raw string) slog.Level {
 }
 
 func run() error {
-	// LOG_LEVEL sets the default logger's level (debug, info, warn/warning,
-	// error), like the fleet's other binaries; the handler stays the
-	// default one.
-	slog.SetLogLoggerLevel(logLevel(os.Getenv("LOG_LEVEL")))
-	logger := slog.Default()
+	// JSON on stdout with trace_id/span_id; LOG_LEVEL sets the level.
+	logger := slog.New(telemetry.WithTraceContext(slog.NewJSONHandler(os.Stdout,
+		&slog.HandlerOptions{Level: logLevel(os.Getenv("LOG_LEVEL"))})))
+	slog.SetDefault(logger)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -100,7 +102,7 @@ func run() error {
 	// dropped telemetry, not a service that will not start. This MUST run
 	// before handler.Routes(): otelhttp binds the global MeterProvider when
 	// the handler is built.
-	otelShutdown, err := telemetry.Setup(ctx, httpadapter.DefaultServiceName, getenv("SERVICE_VERSION", "dev"),
+	otelShutdown, err := telemetry.Setup(ctx, getenv("OTEL_SERVICE_NAME", httpadapter.DefaultServiceName), getenv("SERVICE_VERSION", "dev"),
 		getenv("OTEL_EXPORTER_OTLP_ENDPOINT", telemetry.DefaultOTLPEndpoint))
 	if err != nil {
 		return fmt.Errorf("telemetry setup: %w", err)
@@ -109,7 +111,7 @@ func run() error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := otelShutdown(shutdownCtx); err != nil {
-			logger.Error("telemetry shutdown failed", "error", err)
+			logger.Error("telemetry shutdown failed", "error", errdesc.Safe(err))
 		}
 	}()
 
@@ -173,12 +175,17 @@ func wire(ctx context.Context, logger *slog.Logger) (httpadapter.Handler, []func
 	closeAll := func() {
 		for _, c := range closers {
 			if err := c(); err != nil {
-				logger.Error("close failed", "error", err)
+				logger.Error("close failed", "error", errdesc.Safe(err))
 			}
 		}
 	}
 
 	handler.Generate = usecases.GenerateTransferProposals{}
+	proposals, err := policyProposalsFromEnv()
+	if err != nil {
+		return handler, nil, closeAll, err
+	}
+	handler.PolicyProposals = proposals
 
 	if databaseURL == "" {
 		logger.Info("DATABASE_URL unset: running without read models (diagnostic explicit-snapshot mode only)",
@@ -221,6 +228,7 @@ func wire(ctx context.Context, logger *slog.Logger) (httpadapter.Handler, []func
 	handler.GetTransfer, handler.ListTransfers = wireTransferReadSide(pool)
 	handler.PutPolicy, handler.ListPolicies = wired.putPolicy, wired.listPolicies
 	handler.PutLane, handler.ListLanes = wired.putLane, wired.listLanes
+	wirePolicyProposals(handler.PolicyProposals, pool)
 	runners = append(runners, wired.runners...)
 	closers = append(closers, wired.closers...)
 
@@ -284,7 +292,7 @@ func startRunners(ctx context.Context, runners []func() error, logger *slog.Logg
 			if err == nil {
 				err = errors.New("returned without an error while the service was still running")
 			}
-			logger.Error("consumer stopped", "error", err)
+			logger.Error("consumer stopped", "error", errdesc.Safe(err))
 			select {
 			case deaths <- fmt.Errorf("consumer stopped: %w", err):
 			default:

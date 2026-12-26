@@ -78,6 +78,12 @@ when the first answer was stored the loser replays it.
 | `invalid-report-limit` | 400 | FINAL | request-only |
 | `below-one-case` | 422 | RETRYABLE | the origin's headroom comes from the CURRENT planning snapshot, which the Kafka consumers rebuild (roundToCases → OriginHeadroom) |
 | `facts-incomplete` | 422 | RETRYABLE | the planning facts are event-fed: a site missing, stale or disabled now can participate after the next event |
+| `invalid-policy-proposal-request` | 422 | FINAL | the run parameters are refused on their face (ADR 0028) |
+| `policy-proposal-already-approved` | 409 | FINAL | an approval is never undone (ADR 0028) |
+| `policy-proposal-run-not-found` | 404 | RETRYABLE | read side only; a run is created by another request (ADR 0028) |
+| `policy-proposal-not-found` | 404 | RETRYABLE | the proposal is created by another request, the run (ADR 0028) |
+| `policy-proposal-unavailable` | 503 | RETRYABLE | the store is not configured or failed (ADR 0028) |
+| `policy-proposals-disabled` | 503 | RETRYABLE | the deployment can switch the feature on (ADR 0028) |
 | `transfer-not-found` | 404 | RETRYABLE | the transfer is created by ANOTHER request (the approval); a 404 on the command's target is FINAL only when nothing can deliver the target later, and here the approval can; the slug also answers the unkeyed read side |
 | `version-mismatch` | 412 | RETRYABLE | the If-Match precondition compares against mutable catalogue state; re-fetch and retry succeeds (unkeyed PUTs anyway) |
 | `concurrent-modification` | 409 | RETRYABLE | a lost optimistic-lock race: nothing committed, the retry wins (unkeyed PUTs anyway) |

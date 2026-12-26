@@ -43,6 +43,7 @@ spec:
               containerPort: {{ .Values.analytics.reports.service.targetPort }}
               protocol: TCP
           env:
+            {{- include "network-inventory-planning.otelEnv" (dict "root" . "component" "reports") | nindent 12 }}
             # Env contract verified against cmd/nip-reports/main.go. Reads only
             # the analytical database (the READER DSN, so even a bug cannot
             # mutate the read model); no Kafka, no OLTP DATABASE_URL.

@@ -27,13 +27,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
-	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/riandyrn/otelchi"
-	otelchimetric "github.com/riandyrn/otelchi/metric"
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
 
-	inboundhttp "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/http"
+	"github.com/claudioed/network-inventory-planning/internal/adapters/httpobs"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	inboundkafka "github.com/claudioed/network-inventory-planning/internal/adapters/inbound/kafka"
 	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/analyticsstore"
 	outboundkafka "github.com/claudioed/network-inventory-planning/internal/adapters/outbound/kafka"
@@ -109,7 +109,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("nip-projector exited with error", "error", err)
+		slog.Error("nip-projector exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -131,7 +131,7 @@ func run() error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := otelShutdown(shutdownCtx); err != nil {
-			logger.Error("telemetry shutdown failed", "error", err)
+			logger.Error("telemetry shutdown failed", "error", errdesc.Safe(err))
 		}
 	}()
 
@@ -145,7 +145,7 @@ func run() error {
 		analyticsstore.NewProjection(pool), logger)
 	defer func() {
 		if err := consumer.Close(); err != nil {
-			logger.Error("closing the analytics consumer failed", "error", err)
+			logger.Error("closing the analytics consumer failed", "error", errdesc.Safe(err))
 		}
 	}()
 
@@ -201,7 +201,7 @@ func drainConsumer(consumerDone <-chan error, deadline context.Context, shutdown
 	select {
 	case consumerErr := <-consumerDone:
 		if consumerErr != nil && !errors.Is(consumerErr, context.Canceled) {
-			logger.Warn("analytics consumer failed during shutdown", "error", consumerErr)
+			logger.Warn("analytics consumer failed during shutdown", "error", errdesc.Safe(consumerErr))
 			return errors.Join(shutdownErr, consumerErr)
 		}
 	case <-deadline.Done():
@@ -218,27 +218,7 @@ func drainConsumer(consumerDone <-chan error, deadline context.Context, shutdown
 // at construction, so the caller must install it (telemetry.Setup) first.
 func newAdminMux(notReady *atomic.Bool, logger *slog.Logger, serviceName string) http.Handler {
 	r := chi.NewRouter()
-	metricCfg := otelchimetric.NewBaseConfig(serviceName)
-
-	r.Use(middleware.RequestID)
-	// Probe endpoints (/healthz) fire every few seconds per pod; excluding them
-	// from otelchi spans and the otelchimetric RED histogram keeps dashboards and
-	// traces free of health-check noise.
-	r.Use(otelchi.Middleware(serviceName, otelchi.WithChiRoutes(r),
-		otelchi.WithFilter(func(r *http.Request) bool { return r.URL.Path != "/healthz" })))
-	requestDuration := otelchimetric.NewServerRequestDuration(metricCfg)
-	r.Use(func(next http.Handler) http.Handler {
-		instrumented := requestDuration(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			if req.URL.Path == "/healthz" {
-				next.ServeHTTP(w, req)
-				return
-			}
-			instrumented.ServeHTTP(w, req)
-		})
-	})
-	r.Use(inboundhttp.RequestLogger(logger))
-	r.Use(middleware.Recoverer)
+	httpobs.UseObservability(r, r, serviceName, logger)
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -308,5 +288,5 @@ func newLogger(level string) *slog.Logger {
 	default:
 		lvl = slog.LevelInfo
 	}
-	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl}))
+	return slog.New(telemetry.WithTraceContext(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl})))
 }

@@ -1,0 +1,80 @@
+---
+id: compute-policy-proposals
+title: "Compute draft Rebalance Policies from demand history (ADR 0028)."
+description: "Computes safety stock and target stock per site and SKU from the local"
+sidebar_label: "Compute draft Rebalance Policies from demand history (ADR 0028)."
+hide_title: true
+hide_table_of_contents: true
+api: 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
+sidebar_class_name: "post api-method"
+info_path: docs/api-reference/rest/network-inventory-planning-api
+custom_edit_url: null
+hide_send_button: true
+---
+
+import MethodEndpoint from "@theme/ApiExplorer/MethodEndpoint";
+import ParamsDetails from "@theme/ParamsDetails";
+import RequestSchema from "@theme/RequestSchema";
+import StatusCodes from "@theme/StatusCodes";
+import OperationTabs from "@theme/OperationTabs";
+import TabItem from "@theme/TabItem";
+import Heading from "@theme/Heading";
+import Translate from "@docusaurus/Translate";
+
+<Heading
+  as={"h1"}
+  className={"openapi__heading"}
+  children={"Compute draft Rebalance Policies from demand history (ADR 0028)."}
+>
+</Heading>
+
+<MethodEndpoint
+  method={"post"}
+  path={"/v1/policy-proposal-runs"}
+  context={"endpoint"}
+>
+  
+</MethodEndpoint>
+
+
+
+Computes safety stock and target stock per site and SKU from the local
+demand read model and the lead times of the enabled inbound lanes, and
+stores them as drafts. Single-echelon, demand variability only. No
+policy changes until a draft is approved. Idempotency-Key is required.
+400 invalid-request for a malformed body; 422
+invalid-policy-proposal-request for an unsupported serviceTarget, a
+reviewPeriodDays outside 1..365 or a missing or negative unitPriority.
+503 policy-proposals-disabled unless NIP_POLICY_PROPOSALS_ENABLED is
+true; 503 policy-proposal-unavailable or idempotency-unavailable
+without persistence.
+
+
+<Heading
+  id={"request"}
+  as={"h2"}
+  className={"openapi-tabs__heading"}
+>
+  <Translate id="theme.openapi.request.title">Request</Translate>
+</Heading>
+
+<ParamsDetails
+  {...require("./compute-policy-proposals.ParamsDetails.json")}
+>
+  
+</ParamsDetails>
+
+<RequestSchema
+  {...require("./compute-policy-proposals.RequestSchema.json")}
+>
+  
+</RequestSchema>
+
+<StatusCodes
+  {...require("./compute-policy-proposals.StatusCodes.json")}
+>
+  
+</StatusCodes>
+
+
+      

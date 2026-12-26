@@ -9,8 +9,8 @@ description: Metrics, traces, logs and dashboards of network-inventory-planning,
 
 ## What exports telemetry
 
-Only the API binary (`cmd/network-inventory-planning`) sets up OpenTelemetry
-(`telemetry.Setup`, ADR 0012). It **pushes** traces and metrics over
+Every binary sets up OpenTelemetry (`telemetry.Setup`, ADR 0012, ADR 0027).
+Each **pushes** traces and metrics over
 OTLP/gRPC (insecure) to `OTEL_EXPORTER_OTLP_ENDPOINT` (default
 `localhost:4317`; the chart sets
 `otel-collector.observability.svc.cluster.local:4317`). There is no
@@ -18,8 +18,10 @@ OTLP/gRPC (insecure) to `OTEL_EXPORTER_OTLP_ENDPOINT` (default
 blocks: with no Collector listening, telemetry is dropped and the service runs
 normally.
 
-`mcp`, `nip-projector` and `nip-reports` do not initialise OpenTelemetry: they
-emit structured logs only.
+HTTP servers, pgx pools, outbox publishes, dead-letter publishes, consumed
+messages, MCP tool calls and A2A skills are traced (ADR 0027). Probes are not.
+Every binary logs JSON to stdout at `LOG_LEVEL`, with `trace_id` and `span_id`
+when a span is active.
 
 Resource attributes on every span and metric (`internal/adapters/outbound/telemetry/telemetry.go`):
 
@@ -31,21 +33,16 @@ Resource attributes on every span and metric (`internal/adapters/outbound/teleme
 
 ## Metrics
 
-NIP defines **no custom instruments**. Everything comes from two libraries,
-checked in the module cache at the versions pinned in `go.mod`:
+NIP defines one custom counter, `network_inventory_planning.transfer.approved`
+(attributes `outcome`: approved, replayed, rejected, failed; and `reason`). The
+rest comes from the HTTP, pgx and runtime instrumentation libraries:
 
-### HTTP server (`otelhttp` v0.70.0, wrapping `Handler.Routes`)
+### HTTP server (`otelchi`, every router through `adapters/httpobs`)
 
-| Instrument | Type | Unit | Attributes |
-| --- | --- | --- | --- |
-| `http.server.request.duration` | histogram | `s` | `http.request.method`, `http.route` (the ServeMux pattern, e.g. `/v1/transfers/{id}`), `http.response.status_code`, `network.protocol.name`, `network.protocol.version`, `server.address`, `url.scheme` |
-| `http.server.request.body.size` | histogram | `By` | same |
-| `http.server.response.body.size` | histogram | `By` | same |
-
-`internal/adapters/inbound/http/otel_metrics_test.go` pins that
-`http.server.request.duration` carries `http.route`. In Prometheus these appear
-as `http_server_request_duration_seconds_*` with `service_name` and
-`http_route` labels.
+`http.server.request.duration` and the active-requests counter, labelled with
+the chi route pattern. `/healthz` and `/readyz` are excluded.
+`internal/adapters/inbound/http/otel_metrics_test.go` pins that the duration
+carries `http.route`.
 
 ### Go runtime (`contrib/instrumentation/runtime` v0.72.0, `runtime.Start`)
 
@@ -76,9 +73,10 @@ through the analytics read side:
 
 ## Traces
 
-- **Server spans**: `otelhttp` starts one span per request, named
-  `<METHOD> <route>` once the ServeMux pattern is known (for example
-  `POST /v1/transfer-approvals`).
+- **Server spans**: `otelchi` starts one span per request, named after the chi
+  route pattern.
+- **Kafka spans**: each publish has a producer span and each consumed message a
+  consumer span. Tickers start no span.
 - **Propagation through Kafka**: the global propagator is W3C Trace Context +
   Baggage. The encoders inject `traceparent`/`tracestate` from the active
   context into each outbox row's headers (`tracedHeaders`,
@@ -93,13 +91,11 @@ through the analytics read side:
   (`internal/adapters/inbound/kafka/kafka_integration/outbox_trace_integration_test.go`)
   pin this across the outbox against a real Postgres and Kafka; a row without
   stored trace headers relays with none.
-- No spans are started for Kafka produce or consume, Postgres queries or the
-  tickers; ticker-written rows carry no `traceparent`.
+- Tickers start no span, so ticker-written rows carry no stored `traceparent`.
 
 ## Logs
 
-The API logs with Go's default `slog` logger (text to stderr). `mcp`,
-`nip-projector` and `nip-reports` log JSON to stdout at `LOG_LEVEL`.
+Every binary logs JSON to stdout at `LOG_LEVEL`.
 
 | Message (substring) | Level | Fields | Meaning |
 | --- | --- | --- | --- |

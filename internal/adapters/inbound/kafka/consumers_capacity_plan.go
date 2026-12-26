@@ -94,7 +94,8 @@ func (c *CapacityPlanConsumer) Run(ctx context.Context) error {
 func (c *CapacityPlanConsumer) HandleMessage(ctx context.Context, value []byte) error {
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping non-CloudEvents planning message", "error", sanitizeErr(err))
+		markFailed(ctx, "skipping non-CloudEvents planning message")
+		c.Logger.WarnContext(ctx, "skipping non-CloudEvents planning message", "error", describeErr(err))
 		return nil
 	}
 	if e.Type() != typeCapacityPlanPublished {
@@ -103,7 +104,9 @@ func (c *CapacityPlanConsumer) HandleMessage(ctx context.Context, value []byte) 
 
 	var data capacityPlanPublishedData
 	if err := e.DataAs(&data); err != nil {
-		c.Logger.WarnContext(ctx, "skipping malformed CapacityPlanPublished payload", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		err = dataError(e.Data(), &data)
+		markFailed(ctx, "skipping malformed CapacityPlanPublished payload")
+		c.Logger.WarnContext(ctx, "skipping malformed CapacityPlanPublished payload", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 	if data.SiteID == "" {
@@ -114,12 +117,14 @@ func (c *CapacityPlanConsumer) HandleMessage(ctx context.Context, value []byte) 
 	}
 	windowStart, err := time.Parse(time.RFC3339, data.WindowStart)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping CapacityPlanPublished with unparsable window_start", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		markFailed(ctx, "skipping CapacityPlanPublished with unparsable window_start")
+		c.Logger.WarnContext(ctx, "skipping CapacityPlanPublished with unparsable window_start", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 	windowEnd, err := time.Parse(time.RFC3339, data.WindowEnd)
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping CapacityPlanPublished with unparsable window_end", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		markFailed(ctx, "skipping CapacityPlanPublished with unparsable window_end")
+		c.Logger.WarnContext(ctx, "skipping CapacityPlanPublished with unparsable window_end", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 
@@ -137,7 +142,8 @@ func (c *CapacityPlanConsumer) HandleMessage(ctx context.Context, value []byte) 
 		PublishedAt:        occurredAt,
 	})
 	if err != nil {
-		c.Logger.WarnContext(ctx, "skipping CapacityPlanPublished that failed domain validation", "error", sanitizeErr(err), "event_id", sanitizeLog(e.ID()))
+		markFailed(ctx, "skipping CapacityPlanPublished that failed domain validation")
+		c.Logger.WarnContext(ctx, "skipping CapacityPlanPublished that failed domain validation", "error", describeErr(err), "event_id", sanitizeLog(e.ID()))
 		return nil
 	}
 

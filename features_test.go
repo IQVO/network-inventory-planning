@@ -82,6 +82,8 @@ type world struct {
 	// rules holds the state of the documentation-derived steps
 	// (steps_rules_test.go).
 	rules rulesState
+	// proposals holds the computed policy proposal steps' state (ADR 0028).
+	proposals proposalsState
 
 	oltp          *httptest.Server
 	reports       *httptest.Server
@@ -123,6 +125,7 @@ func (w *world) start() {
 	w.packs = memory.NewPackLevelView()
 	w.packView = w.packs
 	w.rules = rulesState{}
+	w.proposals = proposalsState{demand: memory.NewDemandHistory()}
 	w.approve = &usecases.ApproveTransfer{
 		Transfers:    w.transfers,
 		Events:       w.bus,
@@ -519,6 +522,7 @@ func InitializeScenario(sc *godog.ScenarioContext) {
 	w.registerReportSteps(sc)
 	w.registerCatalogueSteps(sc)
 	w.registerRulesSteps(sc)
+	w.registerProposalSteps(sc)
 }
 
 func (w *world) registerHTTPSteps(sc *godog.ScenarioContext) {

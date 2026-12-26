@@ -1,4 +1,4 @@
-package http
+package httpobs
 
 import (
 	"log/slog"
@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
@@ -36,16 +37,25 @@ func RequestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 			attrs := []any{
 				"method", sanitizeForLog(r.Method),
 				"path", sanitizeForLog(r.URL.Path),
+				"route", routePattern(r),
 				"status", ww.Status(),
 				"duration_ms", duration.Milliseconds(),
 				"bytes", ww.BytesWritten(),
 				"request_id", sanitizeForLog(middleware.GetReqID(r.Context())),
 			}
 			if ww.Status() >= http.StatusInternalServerError {
-				logger.Error("http request", attrs...)
+				logger.ErrorContext(r.Context(), "http request", attrs...)
 				return
 			}
-			logger.Info("http request", attrs...)
+			logger.InfoContext(r.Context(), "http request", attrs...)
 		})
 	}
+}
+
+// routePattern is the chi pattern that served r ("" outside a chi router).
+func routePattern(r *http.Request) string {
+	if rc := chi.RouteContext(r.Context()); rc != nil {
+		return rc.RoutePattern()
+	}
+	return ""
 }

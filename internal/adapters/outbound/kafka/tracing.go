@@ -1,8 +1,13 @@
 package kafka
 
 import (
+	"context"
+
 	kafkago "github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
+	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // headerCarrier adapts a kafka-go header slice to
@@ -51,4 +56,25 @@ func (c headerCarrier) Keys() []string {
 		keys = append(keys, h.Key)
 	}
 	return keys
+}
+
+const tracerName = "github.com/claudioed/network-inventory-planning/internal/adapters/outbound/kafka"
+
+// startProducerSpan opens the producer span of one outbox row, child of the
+// trace stored in its headers at write time, and returns a copy of the
+// message carrying that span's context.
+func startProducerSpan(ctx context.Context, msg kafkago.Message) (context.Context, kafkago.Message, trace.Span) {
+	headers := append([]kafkago.Header{}, msg.Headers...)
+	carrier := headerCarrier{headers: &headers}
+	ctx, span := otel.Tracer(tracerName).Start(otel.GetTextMapPropagator().Extract(ctx, carrier),
+		"kafka.publish "+msg.Topic,
+		trace.WithSpanKind(trace.SpanKindProducer),
+		trace.WithAttributes(
+			semconv.MessagingSystemKafka,
+			semconv.MessagingDestinationName(msg.Topic),
+			semconv.MessagingOperationName("publish"),
+		))
+	otel.GetTextMapPropagator().Inject(ctx, carrier)
+	msg.Headers = headers
+	return ctx, msg, span
 }

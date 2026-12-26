@@ -183,3 +183,21 @@ is safe. Fail at render instead of crash-looping.
 {{- define "network-inventory-planning.requirePackLevelGroup" -}}
 {{- required "kafka.enabled is true but kafka.packLevelConsumerGroup is empty — the api refuses to boot without PACK_LEVEL_CONSUMER_GROUP (ADR 0017). Set e.g. kafka.packLevelConsumerGroup=network-inventory-planning-pack-level." .Values.kafka.packLevelConsumerGroup -}}
 {{- end -}}
+
+{{/*
+OpenTelemetry env of one component (ADR 0027). Call with
+(dict "root" . "component" "<suffix, empty for the api>").
+*/}}
+{{- define "network-inventory-planning.otelEnv" -}}
+{{- $v := .root.Values -}}
+- name: ENVIRONMENT
+  value: {{ $v.environment | quote }}
+- name: SERVICE_VERSION
+  value: {{ $v.image.tag | default .root.Chart.AppVersion | quote }}
+{{- if $v.otel.enabled }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ $v.otel.endpoint | quote }}
+- name: OTEL_SERVICE_NAME
+  value: {{ printf "%s%s" ($v.otel.serviceName | default "network-inventory-planning") (ternary "" (printf "-%s" .component) (eq .component "")) | quote }}
+{{- end }}
+{{- end }}

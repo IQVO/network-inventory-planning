@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
 
 	"github.com/claudioed/network-inventory-planning/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
@@ -307,20 +308,22 @@ func NewRelaySink(brokers []string) *RelaySink {
 
 // Send publishes one encoded message.
 func (s *RelaySink) Send(ctx context.Context, msg Encoded) error {
-	if s.send != nil {
-		return s.send(ctx, kafkago.Message{
-			Topic:   msg.Topic,
-			Key:     msg.Key,
-			Value:   msg.Value,
-			Headers: msg.Headers,
-		})
-	}
-	return s.writer.WriteMessages(ctx, kafkago.Message{
+	ctx, out, span := startProducerSpan(ctx, kafkago.Message{
 		Topic:   msg.Topic,
 		Key:     msg.Key,
 		Value:   msg.Value,
 		Headers: msg.Headers,
 	})
+	defer span.End()
+	write := s.send
+	if write == nil {
+		write = func(ctx context.Context, m kafkago.Message) error { return s.writer.WriteMessages(ctx, m) }
+	}
+	if err := write(ctx, out); err != nil {
+		span.SetStatus(codes.Error, "publish failed")
+		return err
+	}
+	return nil
 }
 
 // Close releases the underlying writer.
