@@ -49,6 +49,9 @@ var problemCatalogue = []problemType{
 	{slug: "invalid-report-range", status: http.StatusBadRequest, class: replayFinal},
 	{slug: "invalid-report-limit", status: http.StatusBadRequest, class: replayFinal},
 
+	{slug: "invalid-policy-proposal-request", status: http.StatusUnprocessableEntity, class: replayFinal},
+	{slug: "policy-proposal-already-approved", status: http.StatusConflict, class: replayFinal},
+
 	// RETRYABLE: nothing committed, the answer depends on state that can
 	// change. NOT stored; the key is released and a retry executes.
 	{slug: "below-one-case", status: http.StatusUnprocessableEntity, class: replayRetryable},
@@ -56,6 +59,8 @@ var problemCatalogue = []problemType{
 	{slug: "transfer-not-found", status: http.StatusNotFound, class: replayRetryable},
 	{slug: "version-mismatch", status: http.StatusPreconditionFailed, class: replayRetryable},
 	{slug: "concurrent-modification", status: http.StatusConflict, class: replayRetryable},
+	{slug: "policy-proposal-run-not-found", status: http.StatusNotFound, class: replayRetryable},
+	{slug: "policy-proposal-not-found", status: http.StatusNotFound, class: replayRetryable},
 
 	// 5xx problem types: never stored by the store's own rule, so their
 	// class is RETRYABLE (a retry executes once the dependency is back).
@@ -65,6 +70,8 @@ var problemCatalogue = []problemType{
 	{slug: "config-incomplete", status: http.StatusServiceUnavailable, class: replayRetryable},
 	{slug: "idempotency-unavailable", status: http.StatusServiceUnavailable, class: replayRetryable},
 	{slug: "pack-levels-unavailable", status: http.StatusServiceUnavailable, class: replayRetryable},
+	{slug: "policy-proposal-unavailable", status: http.StatusServiceUnavailable, class: replayRetryable},
+	{slug: "policy-proposals-disabled", status: http.StatusServiceUnavailable, class: replayRetryable},
 	{slug: "read-models-incomplete", status: http.StatusServiceUnavailable, class: replayRetryable},
 	{slug: "read-models-unavailable", status: http.StatusServiceUnavailable, class: replayRetryable},
 	{slug: "read-side-unavailable", status: http.StatusServiceUnavailable, class: replayRetryable},
@@ -110,6 +117,13 @@ var (
 	ptRebalanceRunsUnavailable = entry("rebalance-runs-unavailable")
 	ptReportStoreError         = entry("report-store-error")
 	ptSagaUnavailable          = entry("saga-unavailable")
+
+	ptInvalidPolicyProposalRequest  = entry("invalid-policy-proposal-request")
+	ptPolicyProposalAlreadyApproved = entry("policy-proposal-already-approved")
+	ptPolicyProposalRunNotFound     = entry("policy-proposal-run-not-found")
+	ptPolicyProposalNotFound        = entry("policy-proposal-not-found")
+	ptPolicyProposalUnavailable     = entry("policy-proposal-unavailable")
+	ptPolicyProposalsDisabled       = entry("policy-proposals-disabled")
 )
 
 // entry looks a problem type up by slug; a miss is a programming error

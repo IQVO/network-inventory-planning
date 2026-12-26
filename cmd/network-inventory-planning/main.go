@@ -179,6 +179,11 @@ func wire(ctx context.Context, logger *slog.Logger) (httpadapter.Handler, []func
 	}
 
 	handler.Generate = usecases.GenerateTransferProposals{}
+	proposals, err := policyProposalsFromEnv()
+	if err != nil {
+		return handler, nil, closeAll, err
+	}
+	handler.PolicyProposals = proposals
 
 	if databaseURL == "" {
 		logger.Info("DATABASE_URL unset: running without read models (diagnostic explicit-snapshot mode only)",
@@ -221,6 +226,7 @@ func wire(ctx context.Context, logger *slog.Logger) (httpadapter.Handler, []func
 	handler.GetTransfer, handler.ListTransfers = wireTransferReadSide(pool)
 	handler.PutPolicy, handler.ListPolicies = wired.putPolicy, wired.listPolicies
 	handler.PutLane, handler.ListLanes = wired.putLane, wired.listLanes
+	wirePolicyProposals(handler.PolicyProposals, pool)
 	runners = append(runners, wired.runners...)
 	closers = append(closers, wired.closers...)
 

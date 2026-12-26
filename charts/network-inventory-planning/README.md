@@ -53,6 +53,7 @@ helm template network-inventory-planning ./charts/network-inventory-planning
 | `config.transferDispatchPathId` | `""` | `TRANSFER_DISPATCH_PATH_ID` |
 | `config.transferDispatchCptOffset` | `""` | `TRANSFER_DISPATCH_CPT_OFFSET` (binary default 3h) |
 | `config.outboxRelayEnabled` | `"true"` | `OUTBOX_RELAY_ENABLED` — transactional-outbox relay drain |
+| `config.policyProposalsEnabled` | `"false"` | `NIP_POLICY_PROPOSALS_ENABLED` — computed policy proposal routes; a proposal changes nothing until approved (ADR 0028) |
 | `config.dispatchReleaseSweepInterval` | `"1m"` | `DISPATCH_RELEASE_SWEEP_INTERVAL` — how often PICKED transfers whose dispatch demand was withheld (dispatch leg unset at pick time) get it released; `"0"` = off (ADR 0026) |
 | `config.outboxMaxAttempts` | `"20"` | `OUTBOX_MAX_ATTEMPTS` — relay attempt cap: a row that failed this many sends is excluded and logged at ERROR; `"0"` = unlimited (ADR 0016) |
 | `database.url` | `""` | Inline `DATABASE_URL`; prefer `database.existingSecret` |

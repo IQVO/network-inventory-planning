@@ -175,6 +175,7 @@ rebalance; when it is set, `PACK_LEVEL_CONSUMER_GROUP` is required with it
 | `TRANSFER_PICK_CPT_OFFSET` | `2h` | CPT horizon of the pick demand |
 | `TRANSFER_DISPATCH_PATH_ID` | *(unset = no dispatch demand)* | Path id of the dispatch-leg demand; a `TransferPicked` fact still moves the transfer to `PICKED` |
 | `TRANSFER_DISPATCH_CPT_OFFSET` | `3h` | CPT horizon of the dispatch demand |
+| `NIP_POLICY_PROPOSALS_ENABLED` | `false` | Computed safety/target stock proposals (`/v1/policy-proposal-runs`, ADR 0028); off answers 503 `policy-proposals-disabled` |
 | `DISPATCH_RELEASE_SWEEP_INTERVAL` | `1m` | Withheld-dispatch release sweep tick (ADR 0026): releases the dispatch demands owed by transfers picked while the dispatch leg was unset; `0` disables |
 | `NIP_HEALTH_CHECK_INTERVAL` | `5m` | Saga-health (stuck transfer) check tick (ADR 0007); `0` disables |
 | `NIP_STUCK_THRESHOLDS` | `ALLOCATING=1h,RELEASING=1h,PICKED=24h,IN_TRANSIT=72h` (other non-terminal states 24h) | `STATE=DURATION` overrides merged over the defaults |

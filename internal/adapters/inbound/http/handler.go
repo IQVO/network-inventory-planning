@@ -49,6 +49,9 @@ type Handler struct {
 	ListPolicies *usecases.ListRebalancePolicies
 	PutLane      *usecases.PutTransferLane
 	ListLanes    *usecases.ListTransferLanes
+	// PolicyProposals serves the computed policy proposal routes (ADR
+	// 0028). nil means the feature is off (NIP_POLICY_PROPOSALS_ENABLED).
+	PolicyProposals *PolicyProposalAPI
 	// Idempotency backs the Idempotency-Key middleware of every POST route
 	// (fleet REST guideline section 2). Nil-able like the others:
 	// unconfigured means the keyed routes answer 503, never an unkeyed
@@ -85,6 +88,7 @@ func (h Handler) Routes() http.Handler {
 	r.Put("/v1/rebalance-policies", h.putPolicy)
 	r.Get("/v1/transfer-lanes", h.listLanes)
 	r.Put("/v1/transfer-lanes", h.putLane)
+	h.policyProposalRoutes(r, keyed)
 	return r
 }
 

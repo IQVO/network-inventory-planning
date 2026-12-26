@@ -52,6 +52,14 @@ Kafka through the relay.
 | `PutRebalancePolicy` | `PUT /v1/rebalance-policies` | `Policy` body, optional `If-Match` revision | `Policy.Validate` (key present, no negative value, `TargetStock ≥ SafetyStock`); `If-Match` equals the stored revision; the key never changes; an identical PUT writes nothing; the write is guarded by the revision read | none (the catalogue is NIP-internal) |
 | `PutTransferLane` | `PUT /v1/transfer-lanes` | `Lane` body, optional `If-Match` revision | `Lane.Validate` (both sites, origin ≠ destination, no negative lead time or cost); same revision rules | none |
 
+## Computed policy proposals (ADR 0028)
+
+| Use case | Trigger | Inputs | Invariants checked | Events raised |
+| --- | --- | --- | --- | --- |
+| `ComputePolicyProposals` | `POST /v1/policy-proposal-runs` (off unless `NIP_POLICY_PROPOSALS_ENABLED`) | `siteId?`, `serviceTarget`, `reviewPeriodDays?`, `unitPriority`; ACTIVE demand by due day, enabled inbound lanes, current policies | supported service target; history ≥ 28 days, demand on ≥ 7, an enabled inbound lane (else a skip with its reason) | none; no policy changes |
+| `GetPolicyProposalRun` | `GET /v1/policy-proposal-runs/{id}` | id, `limit`, `cursor` | run exists | none |
+| `ApprovePolicyProposal` | `POST /v1/policy-proposals/{id}/approvals` | proposal id | not already approved; not older than 7 days; the policy revision is still the one the run saw | none (the catalogue is NIP-internal) |
+
 ## Scheduled (observe-only, ADR 0007)
 
 | Use case | Trigger | Inputs | Invariants checked | Events raised |

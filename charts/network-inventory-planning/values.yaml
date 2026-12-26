@@ -151,6 +151,9 @@ config:
   # while transferDispatchPathId / transferDispatchCptOffset were unset.
   # Go duration; "0" turns the sweep off. Rendered at the binary's default.
   dispatchReleaseSweepInterval: "1m"
+  # NIP_POLICY_PROPOSALS_ENABLED (docs ADR 0028): computed policy proposal
+  # routes. Off by default; a proposal changes nothing until it is approved.
+  policyProposalsEnabled: "false"
 
 database:
   url: ""

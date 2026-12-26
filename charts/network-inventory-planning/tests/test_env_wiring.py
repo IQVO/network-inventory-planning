@@ -43,6 +43,7 @@ EXPECTED_ENV = {
     "OUTBOX_RELAY_ENABLED",
     "OUTBOX_MAX_ATTEMPTS",
     "DISPATCH_RELEASE_SWEEP_INTERVAL",
+    "NIP_POLICY_PROPOSALS_ENABLED",
     "DATABASE_URL",
     "MIGRATIONS_DATABASE_URL",
     "KAFKA_BROKERS",
@@ -381,6 +382,9 @@ def main() -> int:
     sweep_off, _ = deployment_env(render(ENABLE_EVERYTHING + ["--set-string", "config.dispatchReleaseSweepInterval=0"]))
     if sweep_off.get("DISPATCH_RELEASE_SWEEP_INTERVAL") != "0":
         failures.append(f"config.dispatchReleaseSweepInterval=0 rendered {sweep_off.get('DISPATCH_RELEASE_SWEEP_INTERVAL')!r}, want '0' (off)")
+    # NIP_POLICY_PROPOSALS_ENABLED (ADR 0028): off unless a deployment opts in.
+    if plain.get("NIP_POLICY_PROPOSALS_ENABLED") != "false":
+        failures.append(f"NIP_POLICY_PROPOSALS_ENABLED = {plain.get('NIP_POLICY_PROPOSALS_ENABLED')!r}, want 'false' by default (ADR 0028)")
     tuned, _ = deployment_env(render(ENABLE_EVERYTHING + ["--set-string", "config.outboxMaxAttempts=0"]))
     if tuned.get("OUTBOX_MAX_ATTEMPTS") != "0":
         failures.append(f"config.outboxMaxAttempts=0 rendered {tuned.get('OUTBOX_MAX_ATTEMPTS')!r}, want '0' (unlimited)")
