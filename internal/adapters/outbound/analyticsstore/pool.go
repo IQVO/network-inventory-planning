@@ -7,15 +7,14 @@ package analyticsstore
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/exaring/otelpgx"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/pgtrace"
 )
 
 const (
@@ -62,7 +61,7 @@ func newPool(ctx context.Context, databaseURL string, maxConns int32, statementT
 		_, err := conn.Exec(ctx, fmt.Sprintf("SET statement_timeout = '%s'", statementTimeout))
 		return err
 	}
-	cfg.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithSpanErrorFilter(recordableOnSpan))
+	cfg.ConnConfig.Tracer = pgtrace.New()
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
 		return nil, err
@@ -72,11 +71,4 @@ func newPool(ctx context.Context, databaseURL string, maxConns int32, statementT
 		return nil, err
 	}
 	return pool, nil
-}
-
-// recordableOnSpan keeps SQLSTATE class 22 (data exception) errors off spans:
-// their message quotes the offending value.
-func recordableOnSpan(err error) bool {
-	var pgErr *pgconn.PgError
-	return !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.Code, "22")
 }

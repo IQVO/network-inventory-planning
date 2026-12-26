@@ -5,14 +5,13 @@ package postgres
 
 import (
 	"context"
-	"errors"
-	"strings"
 
 	"github.com/exaring/otelpgx"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/claudioed/network-inventory-planning/internal/adapters/outbound/pgtrace"
 )
 
 // MaxConns is this adapter's per-process connection ceiling. Phase 1 has a
@@ -39,7 +38,7 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		return err
 	}
 
-	config.ConnConfig.Tracer = otelpgx.NewTracer(otelpgx.WithSpanErrorFilter(recordableOnSpan))
+	config.ConnConfig.Tracer = pgtrace.New()
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, err
@@ -49,11 +48,4 @@ func NewPool(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 	return pool, nil
-}
-
-// recordableOnSpan keeps SQLSTATE class 22 (data exception) errors off spans:
-// their message quotes the offending value.
-func recordableOnSpan(err error) bool {
-	var pgErr *pgconn.PgError
-	return !errors.As(err, &pgErr) || !strings.HasPrefix(pgErr.Code, "22")
 }

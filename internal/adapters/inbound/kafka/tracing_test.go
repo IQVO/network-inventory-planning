@@ -3,8 +3,10 @@ package kafka
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
@@ -16,6 +18,8 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 
 	"github.com/claudioed/network-inventory-planning/internal/adapters/kafka/cloudevents"
+	"github.com/claudioed/network-inventory-planning/internal/domain/planning"
+	"github.com/claudioed/network-inventory-planning/internal/domain/transfer"
 )
 
 const secretValue = "operator-secret-42"
@@ -86,9 +90,11 @@ func TestDeadLetterIsTracedAndNeverQuotesThePayload(t *testing.T) {
 func TestDescribeErrNeverQuotesPayloadValues(t *testing.T) {
 	_, decodeErr := cloudevents.Decode([]byte(`{"specversion":"` + secretValue + `"}`))
 	for name, err := range map[string]error{
-		"cloudevents": decodeErr,
-		"data syntax": dataError([]byte(`{"a":`+secretValue), &struct{}{}),
-		"data other":  dataError([]byte(`{}`), &struct{}{}),
+		"cloudevents":  decodeErr,
+		"data syntax":  dataError([]byte(`{"a":`+secretValue), &struct{}{}),
+		"data other":   dataError([]byte(`{}`), &struct{}{}),
+		"demand state": demandStateErr(),
+		"reply line":   fmt.Errorf("%w: want %q, got %q", transfer.ErrReplyLineMismatch, "l", secretValue),
 	} {
 		if got := describeErr(err); got == "" || strings.Contains(got, secretValue) {
 			t.Errorf("%s: describeErr = %q", name, got)
@@ -97,4 +103,9 @@ func TestDescribeErrNeverQuotesPayloadValues(t *testing.T) {
 	if got := describeErr(errors.New("a\r\nb")); got != "ab" {
 		t.Errorf("describeErr = %q, want line breaks stripped", got)
 	}
+}
+
+func demandStateErr() error {
+	_, err := planning.NewSiteSkuDemand("ord-1", 1, "WH1", "SKU-1", 1, time.Now(), planning.DemandState(secretValue), "v1")
+	return err
 }

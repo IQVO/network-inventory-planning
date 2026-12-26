@@ -24,6 +24,7 @@ var quotingSentinels = []error{
 	cloudevents.ErrNotCloudEvent,
 	transfer.ErrUnknownRejectionReason,
 	transfer.ErrReplyRefused,
+	transfer.ErrReplyLineMismatch,
 	transfer.ErrFactRefused,
 	transfer.ErrTransferNotFound,
 	usecases.ErrInvalidPackLevelEvent,
