@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
 	"github.com/a2aproject/a2a-go/v2/a2a"
 	"github.com/a2aproject/a2a-go/v2/a2asrv"
 	"go.opentelemetry.io/otel"
@@ -251,7 +253,7 @@ func problemFromUseCase(ctx context.Context, err error) *problem {
 	case errors.Is(err, transfer.ErrTransferNotFound):
 		return &problem{Type: problemTypeBase + "transfer-not-found", Title: "Transfer not found", Detail: err.Error(), Status: 404}
 	default:
-		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return &problem{Type: problemTypeBase + "read-side-unavailable", Title: "Transfer read side is unavailable", Detail: "the transfer store could not be read", Status: 503}
 	}
 }

@@ -27,6 +27,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
 	"github.com/claudioed/network-inventory-planning/internal/adapters/httpobs"
 
 	"github.com/go-chi/chi/v5"
@@ -107,7 +109,7 @@ func loadConfig(getenv func(string) string) (config, error) {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("nip-projector exited with error", "error", err)
+		slog.Error("nip-projector exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
@@ -129,7 +131,7 @@ func run() error {
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		if err := otelShutdown(shutdownCtx); err != nil {
-			logger.Error("telemetry shutdown failed", "error", err)
+			logger.Error("telemetry shutdown failed", "error", errdesc.Safe(err))
 		}
 	}()
 
@@ -143,7 +145,7 @@ func run() error {
 		analyticsstore.NewProjection(pool), logger)
 	defer func() {
 		if err := consumer.Close(); err != nil {
-			logger.Error("closing the analytics consumer failed", "error", err)
+			logger.Error("closing the analytics consumer failed", "error", errdesc.Safe(err))
 		}
 	}()
 
@@ -199,7 +201,7 @@ func drainConsumer(consumerDone <-chan error, deadline context.Context, shutdown
 	select {
 	case consumerErr := <-consumerDone:
 		if consumerErr != nil && !errors.Is(consumerErr, context.Canceled) {
-			logger.Warn("analytics consumer failed during shutdown", "error", consumerErr)
+			logger.Warn("analytics consumer failed during shutdown", "error", errdesc.Safe(consumerErr))
 			return errors.Join(shutdownErr, consumerErr)
 		}
 	case <-deadline.Done():

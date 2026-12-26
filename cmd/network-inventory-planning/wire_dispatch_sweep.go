@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/claudioed/network-inventory-planning/internal/application/errdesc"
+
 	"github.com/claudioed/network-inventory-planning/internal/application/ports"
 	"github.com/claudioed/network-inventory-planning/internal/application/usecases"
 )
@@ -27,7 +29,7 @@ type dispatchSweepDeps struct {
 func wireDispatchReleaseSweep(ctx context.Context, logger *slog.Logger, deps dispatchSweepDeps, out *sagaWiring) {
 	interval, ok, err := optionalIntervalFromEnv(envDispatchSweep, defaultDispatchSweepInterval)
 	if err != nil {
-		logger.Error("invalid dispatch release sweep interval; sweep disabled", "error", err)
+		logger.Error("invalid dispatch release sweep interval; sweep disabled", "error", errdesc.Safe(err))
 		return
 	}
 	if !ok {
