@@ -450,6 +450,128 @@ paths:
         '503':
           $ref: '#/components/responses/Problem'
 
+  /v1/policy-proposal-runs:
+    post:
+      operationId: computePolicyProposals
+      tags: [rebalance]
+      summary: Compute draft Rebalance Policies from demand history (ADR 0028).
+      description: |
+        Computes safety stock and target stock per site and SKU from the local
+        demand read model and the lead times of the enabled inbound lanes, and
+        stores them as drafts. Single-echelon, demand variability only. No
+        policy changes until a draft is approved. Idempotency-Key is required.
+        400 invalid-request for a malformed body; 422
+        invalid-policy-proposal-request for an unsupported serviceTarget, a
+        reviewPeriodDays outside 1..365 or a missing or negative unitPriority.
+        503 policy-proposals-disabled unless NIP_POLICY_PROPOSALS_ENABLED is
+        true; 503 policy-proposal-unavailable or idempotency-unavailable
+        without persistence.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PolicyProposalRunRequest'
+      responses:
+        '201':
+          description: The run, with the number of drafts and of skipped pairs.
+          headers:
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayed'
+            Location:
+              description: The run's URL.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyProposalRun'
+        '400':
+          $ref: '#/components/responses/KeyedProblem'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/KeyedProblem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/policy-proposal-runs/{id}:
+    get:
+      operationId: getPolicyProposalRun
+      tags: [rebalance]
+      summary: Read one run with a page of its drafts and skips.
+      description: |
+        The run and one page of its entries ordered by site, then SKU. An entry
+        is either a draft (proposalId and policy) or a skip (skipReason). 404
+        policy-proposal-run-not-found for an unknown id.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Run id.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: The run and one page of its entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PolicyProposalRunPage'
+        '400':
+          $ref: '#/components/responses/Problem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '503':
+          $ref: '#/components/responses/Problem'
+  /v1/policy-proposals/{id}/approvals:
+    post:
+      operationId: approvePolicyProposal
+      tags: [rebalance]
+      summary: Approve one draft, writing the Rebalance Policy.
+      description: |
+        Writes the draft to the policy catalogue on the condition that the
+        policy still has the revision the run saw. Takes no body.
+        Idempotency-Key is required. 404 policy-proposal-not-found; 409
+        policy-proposal-already-approved, concurrent-modification or
+        idempotency-key-reused; 412 version-mismatch when the policy changed
+        since the run; 422 proposal-expired after 7 days.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Proposal id.
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: The catalogue entry as written.
+          headers:
+            Idempotency-Replayed:
+              $ref: '#/components/headers/IdempotencyReplayed'
+            ETag:
+              $ref: '#/components/headers/ETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RebalancePolicyEntry'
+        '400':
+          $ref: '#/components/responses/KeyedProblem'
+        '404':
+          $ref: '#/components/responses/Problem'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/Problem'
+        '422':
+          $ref: '#/components/responses/KeyedProblem'
+        '503':
+          $ref: '#/components/responses/Problem'
+
   /v1/transfers:
     get:
       operationId: listTransfers
@@ -782,6 +904,111 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
   schemas:
+    PolicyProposalRunRequest:
+      type: object
+      additionalProperties: false
+      required: [serviceTarget, unitPriority]
+      properties:
+        siteId:
+          type: string
+          description: Restrict the run to one site; omit for every site.
+        serviceTarget:
+          type: number
+          enum: [0.90, 0.95, 0.975, 0.99]
+        reviewPeriodDays:
+          type: integer
+          minimum: 1
+          maximum: 365
+          default: 1
+        unitPriority:
+          type: integer
+          minimum: 0
+          description: Used only for a site and SKU that has no policy yet.
+    PolicyProposalRun:
+      type: object
+      required: [id, serviceTarget, reviewPeriodDays, unitPriority, createdAt, expiresAt, proposalCount, skippedCount]
+      properties:
+        id:
+          type: string
+        siteId:
+          type: string
+        serviceTarget:
+          type: number
+        reviewPeriodDays:
+          type: integer
+        unitPriority:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+        proposalCount:
+          type: integer
+        skippedCount:
+          type: integer
+    PolicyProposalRunPage:
+      allOf:
+        - $ref: '#/components/schemas/PolicyProposalRun'
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/PolicyProposal'
+            nextCursor:
+              type: string
+    PolicyProposal:
+      type: object
+      required: [siteId, sku, inputs, currentRevision]
+      properties:
+        siteId:
+          type: string
+        sku:
+          type: string
+        proposalId:
+          type: string
+          description: Absent on a skipped pair.
+        skipReason:
+          type: string
+          enum: [insufficient-history, sparse-demand, no-inbound-lane]
+        inputs:
+          $ref: '#/components/schemas/PolicyProposalInputs'
+        policy:
+          $ref: '#/components/schemas/Policy'
+        currentPolicy:
+          $ref: '#/components/schemas/Policy'
+        currentRevision:
+          type: integer
+          format: int64
+          description: Revision the approval requires; 0 when there was no policy.
+        approvedAt:
+          type: string
+          format: date-time
+        approvedRevision:
+          type: integer
+          format: int64
+    PolicyProposalInputs:
+      type: object
+      description: What the computation used. A skipped pair leaves the values not reached at 0.
+      required: [days, demandDays, meanDailyDemand, stdDevDailyDemand, leadTimeDays, reviewPeriodDays, z]
+      properties:
+        days:
+          type: integer
+        demandDays:
+          type: integer
+        meanDailyDemand:
+          type: number
+        stdDevDailyDemand:
+          type: number
+        leadTimeDays:
+          type: number
+        reviewPeriodDays:
+          type: integer
+        z:
+          type: number
     Problem:
       type: object
       required: [type, title, status, detail]

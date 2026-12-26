@@ -116,6 +116,24 @@ const sidebar: SidebarsConfig = {
           label: "Create or revise one Transfer Lane (idempotent).",
           className: "api-method put",
         },
+        {
+          type: "doc",
+          id: "api-reference/rest/compute-policy-proposals",
+          label: "Compute draft Rebalance Policies from demand history (ADR 0028).",
+          className: "api-method post",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/get-policy-proposal-run",
+          label: "Read one run with a page of its drafts and skips.",
+          className: "api-method get",
+        },
+        {
+          type: "doc",
+          id: "api-reference/rest/approve-policy-proposal",
+          label: "Approve one draft, writing the Rebalance Policy.",
+          className: "api-method post",
+        },
       ],
     },
     {
