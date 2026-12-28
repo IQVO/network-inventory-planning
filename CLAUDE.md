@@ -20,7 +20,7 @@ Guides: `python3 scripts/harness/repo_lint.py`, `python3 scripts/harness/guide_l
 Real PostgreSQL and Kafka only. `DATABASE_URL` mandatory (boot error naming the variable). The six Kafka consumer groups (siteCapability, siteSkuDemand, capacityPlan, transferReply, transferFact, packLevel) are each their own off switch: an EMPTY value means that consumer does not run (no defaults on purpose — a default would let a locally run process join the live cluster's group and steal its partitions). No authentication on REST or MCP.
 
 ## REST and MCP
-chi router implementing every operation of apis/openapi.yaml (transfer proposal generation/simulation/approval, rebalance runs + policies, transfer lanes, transfers list/detail, the four reports + freshness) plus /healthz, /readyz. Errors are RFC 9457 problem+json.
+chi router implementing every operation of apis/openapi.yaml (transfer proposal generation/simulation/approval, rebalance runs + policies, computed policy proposals and their approval, transfer lanes, transfers list/detail, the four reports + freshness) plus /healthz, /readyz. Errors are RFC 9457 problem+json.
 The MCP server (cmd/mcp) exposes one read-only tool per REST GET, bound to the same read use cases; reads add zero outbox rows.
 
 ## Events: CloudEvents 1.0 is MANDATORY
